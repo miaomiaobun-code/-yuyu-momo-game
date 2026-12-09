@@ -510,7 +510,6 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
 .house[data-props-ready=true] .house-prop-picture[data-moving=true]{visibility:visible}
 #house-santa-picture{transform-origin:78% 39%}
 #house-wreath-picture{transform-origin:24% 26%}
-#house-stocking-picture{transform-origin:12.5% 59%}
 .house-chest-prop[aria-expanded=true]{background:none}
 #house-lid-picture{transform-origin:81% 79%}
 .house[data-props-ready=true] #house-lid-picture[data-open=true]{visibility:visible;transform:translateY(-2.9%) skewX(-12deg) scaleY(.68);animation:lift-chest-lid .24s ease-out both}
@@ -568,7 +567,6 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
             <clipPath id="santa-cut"><path d="M660 258Q665 244 674 250L682 254Q686 250 691 258L710 243Q708 230 728 219Q763 200 798 194Q799 172 818 170Q838 168 844 188Q848 206 832 212L819 215L815 254Q820 266 807 283L800 294Q836 281 840 303L832 309Q868 334 852 359Q838 393 796 381L773 370Q776 391 750 390Q728 389 731 380L733 366L718 363Q721 381 701 377Q668 373 677 360L686 354Q674 345 678 335L682 329Q677 318 695 299L675 288Q666 281 665 273Q659 265 660 258Z"/></clipPath>
             <clipPath id="santa-backing-cut"><path transform="translate(-30.4 -11.2) scale(1.04)" d="M660 258Q665 244 674 250L682 254Q686 250 691 258L710 243Q708 230 728 219Q763 200 798 194Q799 172 818 170Q838 168 844 188Q848 206 832 212L819 215L815 254Q820 266 807 283L800 294Q836 281 840 303L832 309Q868 334 852 359Q838 393 796 381L773 370Q776 391 750 390Q728 389 731 380L733 366L718 363Q721 381 701 377Q668 373 677 360L686 354Q674 345 678 335L682 329Q677 318 695 299L675 288Q666 281 665 273Q659 265 660 258Z"/></clipPath>
             <clipPath id="wreath-cut"><path clip-rule="evenodd" fill-rule="evenodd" d="M134 307Q131 296 141 287Q138 276 148 270Q153 265 162 267Q165 257 172 254Q179 249 186 252Q184 241 189 235Q198 220 213 230L228 242Q248 224 261 230Q276 235 274 250Q271 265 254 267Q268 266 271 275L269 283Q277 292 273 304L271 309Q277 321 269 331Q275 345 254 353Q251 371 230 367Q219 381 202 373Q188 381 178 369Q162 370 159 358Q148 355 146 344Q134 340 137 326Q132 319 134 307ZM173 310Q170 303 178 297Q176 290 184 287Q190 287 192 277Q196 275 200 276L212 286L226 272L234 282Q242 284 235 291Q244 296 238 303Q244 314 234 319Q238 326 226 330Q227 340 213 338L207 343Q202 334 189 338Q186 334 180 333Q184 324 174 321Z"/></clipPath>
-            <clipPath id="stocking-cut"><path fill-rule="evenodd" d="M109 606Q98 583 108 562Q116 541 133 545Q151 550 146 573Q142 591 125 609L176 622Q190 625 187 643L182 662Q180 671 171 672L164 713Q159 736 186 746Q212 761 212 792Q212 814 192 823Q174 834 144 823Q89 805 80 772Q74 752 79 718L92 655Q81 652 84 640L87 620Q90 602 109 606ZM118 599Q108 579 121 561Q130 550 135 562Q140 575 118 599Z"/></clipPath>
             <clipPath id="chest-cut"><path d="M677 754Q690 688 746 691L815 691Q872 691 874 758V862L678 862Z"/></clipPath>
             <clipPath id="lid-cut"><path d="M681 758Q694 692 746 695H813Q862 695 870 758L870 778L682 778Z"/></clipPath>
             <linearGradient id="roof-paper" x2=".6" y2="1"><stop stop-color="#ffbd5d"/><stop offset="1" stop-color="#ffc464"/></linearGradient>
@@ -584,9 +582,6 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
           <g id="house-wreath-art">
             <path d="M131 219h146v162H131z" fill="url(#roof-paper)" clip-path="url(#wreath-cut)"/>
           </g>
-          <g id="house-stocking-art">
-            <path d="M75 540h142v294H75z" fill="url(#wall-paper)" clip-path="url(#stocking-cut)"/>
-          </g>
           <g id="house-chest-art">
             <path d="M680 690h191v174H680z" fill="url(#wall-paper)" clip-path="url(#chest-cut)"/>
             <g class="chest-interior">
@@ -600,7 +595,6 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
         </svg>
         <canvas class="house-prop-picture" id="house-santa-picture" width="960" height="960" aria-hidden="true"></canvas>
         <canvas class="house-prop-picture" id="house-wreath-picture" width="960" height="960" aria-hidden="true"></canvas>
-        <canvas class="house-prop-picture" id="house-stocking-picture" width="960" height="960" aria-hidden="true"></canvas>
         <canvas class="house-prop-picture" id="house-lid-picture" width="960" height="960" aria-hidden="true"></canvas>
         <span id="chest-landing" aria-hidden="true"></span>
         <div class="santa-magic" id="santa-magic" aria-hidden="true"></div>
@@ -1101,7 +1095,7 @@ const uiIcons = {
 for (const image of document.querySelectorAll("[data-ui-icon]")) image.src = uiIcons[image.dataset.uiIcon];
 const petHome = $("pet-home");
 const kanjiMount = $("kanji-mount");
-const storeKey = "yuyu-momo-house-living-room-preview-v1";
+const storeKey = "yuyu-momo-house-v1";
 const bowlEvery = 5;
 const previousCoinsPerRound = 3;
 const coinsPerRound = 5;
@@ -1157,7 +1151,7 @@ const voice = "data:audio/wav;base64,UklGRgB3AABXQVZFZm10IBAAAAABAAEAIlYAAESsAAA
 function paintHouseProps() {
   const artwork = $("house-art");
   if (!artwork.naturalWidth || typeof Path2D !== "function") return;
-  for (const prop of ["santa","wreath","stocking","lid"]) {
+  for (const prop of ["santa","wreath","lid"]) {
     const picture = $("house-" + prop + "-picture");
     const outline = document.querySelector("#" + prop + "-cut path").getAttribute("d");
     const context = picture.getContext("2d");
@@ -1427,7 +1421,6 @@ $("roof-star").addEventListener("click",() => {
 
 $("stocking").addEventListener("click",() => {
   if (propBusy || starInFlight || pendingGift || collectingGift) return;
-  moveHouseProp("stocking");
   if (stockingGifts() < giftsPerSurprise) {
     animateProp("bite","ぱくっ！","pop",false);
     return;
@@ -1681,7 +1674,7 @@ function loadState() {
     const data = JSON.parse(localStorage.getItem(storeKey));
     if (valid(data)) return migrateState(data);
   } catch {}
-  return {...newState(),kanji:35,delivered:34,opened:5,legacyGifts:5,oldGiftOrderCount:5,roomDecor:["tree"]};
+  return newState();
 }
 let state = loadState();
 let roomChestOpen = false;
