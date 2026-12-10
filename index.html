@@ -378,9 +378,7 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
 .litter-spot[data-state=pending]::after,.litter-spot[data-state=scooped]::after{content:"✦";position:absolute;top:-14%;right:12%;color:#326d9c;text-shadow:0 0 4px #eaf8ff,0 1px 0 #fff}
 .litter-spot[data-state=pending]::before{content:"";position:absolute;z-index:1;left:39%;top:41%;width:13%;height:18%;border-radius:56% 48% 42% 46%;background:#9e7050;border:1px solid #805c40;transform:rotate(-9deg)}
 .litter-panel{margin:10px 0;padding:12px;border:1px solid #b78769;border-radius:15px;background:#fff8ec;color:#563c31}
-.litter-panel-head{display:flex;align-items:center;justify-content:space-between;gap:9px}
 .litter-panel h3{margin:0;font-size:18px}
-.litter-close{min-width:39px;min-height:37px;border:0;border-radius:10px;background:#efdfcb;color:#563c31;font-size:19px}
 .litter-stock{display:flex;align-items:center;gap:8px;justify-content:center;margin:3px 0 8px}
 .litter-stock>img{width:43px;height:43px;object-fit:contain}
 .litter-meter{display:inline-flex;gap:5px}
@@ -565,7 +563,7 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
 .care-levels label{display:grid;min-width:0;width:min(43%,144px);gap:4px;font-size:13px;text-align:left;font-weight:850;color:#594138}
 .care-track{display:block;height:13px;border:2px solid #725c4c;border-radius:5px;background:#ebe0d0;overflow:hidden}
 .care-track>span{display:block;width:var(--fill,60%);height:100%;background:var(--bar-color);transition:width .34s ease-out;box-shadow:inset 0 3px #ffffff45}
-.care-fullness{--bar-color:#497ea0}.care-mood{--bar-color:#61935d}
+.care-fullness{--bar-color:#66a56b}.care-mood{--bar-color:#e884aa}
 .care-levels meter{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 @media(prefers-reduced-motion:reduce){.care-track>span{transition:none}}
 @media(prefers-reduced-motion:reduce){.room-window::after,.room-view .room-wand,.room-view .play-sprite,.room-view[data-room=fish] .room-cat,.room-view .sleep-sprite{animation:none!important}}
@@ -736,7 +734,7 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
 .room-simple-action .ui-button-icon{width:28px;height:28px}
 .room-scoop-icon{position:relative}
 .room-scoop-icon img{display:block;width:21px;height:100%;object-fit:contain;transform:rotate(-10deg)}
-.room-scoop-icon::after{content:"✦";position:absolute;top:1px;right:0;color:#b77c22;font:700 11px/1 sans-serif}
+.room-scoop-icon::after{content:"✦";position:absolute;top:1px;right:0;color:#ffda3b;text-shadow:0 0 1px #a16d20;font:700 11px/1 sans-serif}
 .bath-window{position:absolute;right:8%;top:8%;width:27%;height:34%;padding:4px;border:2px solid #8db8c3;border-radius:18% 18% 7px 7px;background:#e7fcff;box-shadow:0 3px 0 #afd3db80;overflow:hidden;pointer-events:none}
 .bath-window-sky{position:relative;display:block;height:100%;overflow:hidden;border-radius:14% 14% 4px 4px;background:linear-gradient(#9bd8f8 0%,#e7f7ff 65%,#cde7b8 100%)}
 .bath-window-cloud{position:absolute;left:11%;top:23%;width:38%;height:21%;border-radius:100%;background:#fff9;box-shadow:12px -4px #fff9}
@@ -946,8 +944,8 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
         </div>
         <p id="room-message" class="momo-bubble" role="status">モモを タップして なでてね。</p>
         <div class="room-choices">
-          <button class="button" type="button" id="use-food"><img class="ui-button-icon" data-ui-icon="bowl" alt="">ごはん</button>
-          <button class="button" type="button" id="use-toy"><img class="ui-button-icon" data-ui-icon="wand" alt="">あそぶ</button>
+          <button class="button room-simple-action" type="button" id="use-food"><img class="ui-button-icon" data-ui-icon="bowl" alt="">ごはん</button>
+          <button class="button room-simple-action" type="button" id="use-toy"><img class="ui-button-icon" data-ui-icon="wand" alt="">あそぶ</button>
           <button class="button room-simple-action" type="button" id="room-to-bath"><svg class="ui-button-icon" viewBox="0 0 56 54" aria-hidden="true" focusable="false">
             <path d="M9 30q6 3 13 1c-3-9 3-17 11-17 9 0 14 8 12 15-1 3-1 5 2 7 5 4 2 12-5 15-11 4-29 1-34-7-3-5-2-10 1-14Z" fill="#ffdc5b" stroke="#aa702b" stroke-width="2.2" stroke-linejoin="round"/>
             <path d="M44 27q7 0 10 3-2 5-10 5Z" fill="#ff9a43" stroke="#ba6431" stroke-width="1.8"/>
@@ -956,11 +954,11 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
             <path d="M20 15a4 4 0 0 1 4-4 5 5 0 0 1 9-4 5 5 0 0 1 9 4 4 4 0 0 1 1 7H23a4 4 0 0 1-3-3Z" fill="#fff" stroke="#a5cfdc" stroke-width="1.8"/>
           </svg>おふろ</button>
           <button class="button room-simple-action" type="button" id="put-toy-away" hidden><img class="ui-button-icon" src="data:image/webp;base64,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" alt="">おもちゃを しまう</button>
-          <button class="button room-simple-action" type="button" id="open-litter-task" hidden><span class="ui-button-icon room-scoop-icon" aria-hidden="true"><img id="room-litter-scoop-icon" alt=""></span>トイレそうじ</button>
+          <button class="button room-simple-action" type="button" id="open-litter-task" aria-controls="litter-panel" aria-expanded="false" hidden><span class="ui-button-icon room-scoop-icon" aria-hidden="true"><img id="room-litter-scoop-icon" alt=""></span>トイレそうじ</button>
         </div>
         <div class="room-tray" id="room-tray" hidden aria-label="もっている もの"></div>
         <section class="litter-panel" id="litter-panel" hidden aria-labelledby="litter-title">
-          <div class="litter-panel-head"><h3 id="litter-title" tabindex="-1">モモの トイレそうじ</h3><button class="litter-close" id="close-litter-task" type="button" aria-label="とじる">×</button></div>
+          <h3 id="litter-title" tabindex="-1">モモの トイレそうじ</h3>
           <div class="litter-mini-stage" id="litter-mini-stage" aria-hidden="true"><img id="litter-task-pan" alt=""><span class="litter-trash"></span><span class="clean-stars" id="clean-stars"></span><span class="litter-clump" id="litter-clump" hidden></span><img class="litter-scoop-art" id="litter-scoop-art" alt="" hidden></div>
           <div class="litter-stock" id="litter-stock" role="img" aria-label="ねこすな"><img id="litter-stock-art" alt=""><span id="litter-meter" class="litter-meter" aria-hidden="true"><i></i><i></i><i></i></span></div>
           <div class="litter-response">
@@ -2725,7 +2723,7 @@ function renderLitterTask() {
   spot.setAttribute("aria-label",pending || scooped ? "モモの トイレ、そうじできるよ" : "モモの トイレ");
   $("room-view").dataset.litterVisit = litterVisit;
   $("room-toilet-art").src = litterVisit === "using" ? litterArt.using : needsRefill ? litterArt.empty : litterArt.idle;
-  if (!owned) $("litter-panel").hidden = true;
+  if (!owned) setLitterPanelOpen(false);
   if ($("litter-panel").hidden) return;
   $("litter-mini-stage").dataset.stage = litterSifting ? "shaking" : litterJustCleaned ? "done" : care.stage;
   const liftingScoop = scooped || litterJustCleaned;
@@ -2764,7 +2762,7 @@ function tryFullnessLitterVisit() {
   litterJustCleaned = false;
   clearRoom(false);
   $("room-tray").hidden = true;
-  $("litter-panel").hidden = true;
+  setLitterPanelOpen(false);
   $("room-message").textContent = "モモが トイレに むかってるよ。";
   save();
   litterVisitTimer = setTimeout(() => {
@@ -2785,19 +2783,26 @@ function tryFullnessLitterVisit() {
   return true;
 }
 
+function setLitterPanelOpen(open) {
+  $("litter-panel").hidden = !open;
+  $("open-litter-task").setAttribute("aria-expanded",String(open));
+}
 function openLitterTask() {
   if (!owns("toilet") || litterVisit) return;
   $("room-tray").hidden = true;
-  $("litter-panel").hidden = false;
+  setLitterPanelOpen(true);
   litterJustCleaned = false;
   renderLitterTask();
   $("litter-title").focus();
 }
 $("room-toilet").addEventListener("click",openLitterTask);
-$("open-litter-task").addEventListener("click",openLitterTask);
-$("close-litter-task").addEventListener("click",() => {
-  $("litter-panel").hidden = true;
-  $("open-litter-task").focus();
+$("open-litter-task").addEventListener("click",() => {
+  if ($("litter-panel").hidden) {
+    openLitterTask();
+  } else {
+    setLitterPanelOpen(false);
+    $("open-litter-task").focus();
+  }
 });
 $("litter-scoop").addEventListener("click",() => {
   if (!owns("toilet") || litterVisit || state.litterCare.stage !== "pending") return;
@@ -3409,7 +3414,7 @@ function go(to) {
   clearTimeout(litterSiftTimer);
   litterVisit = "";
   litterSifting = false;
-  $("litter-panel").hidden = true;
+  setLitterPanelOpen(false);
   workPending = false;
   clearPose();
   stopProps();
