@@ -31,12 +31,12 @@ html[data-starting]::before{
 @keyframes momo-print-fade{to{opacity:0}}
 
 /* Autonomous living-room moments: reuse all original Momo artwork. */
-#room-view[data-auto] #room-cat{left:var(--auto-x,33%);bottom:var(--auto-y,10%);width:var(--auto-width,32%);transition:left 1.65s ease-in-out,bottom 1.65s ease-in-out,width 1.65s ease-in-out,transform .8s ease;}
+#room-view[data-auto] #room-cat{left:var(--room-cat-left,33%);bottom:var(--room-cat-bottom,10%);width:var(--room-cat-width,32%);transition:left 1.65s ease-in-out,bottom 1.65s ease-in-out,width 1.65s ease-in-out,transform .8s ease;}
 #room-view[data-auto=walk] #room-cat .mascot{animation:litter-steps .46s ease-in-out infinite;}
 #room-view[data-auto=sun] #room-cat{transform:translateY(6%) scaleY(.84);}
 #room-view[data-auto=sun] #room-cat .mascot{animation:sleep-breathe 3.2s ease-in-out infinite;}
 #room-view[data-auto=nap] #room-cat{transform:none;}
-#room-view[data-auto=nap] .room-zzz{left:calc(var(--auto-x) + 23%);bottom:calc(var(--auto-y) + 24%);}
+#room-view[data-auto=nap] .room-zzz{left:calc(var(--room-cat-left,33%) + var(--room-cat-width,32%) * .8);bottom:calc(var(--room-cat-bottom,10%) + var(--room-cat-width,32%) * .8);}
 #room-view[data-auto=greet] #room-cat .mascot{animation:hop .85s ease-in-out 2;}
 @media(prefers-reduced-motion:reduce){#room-view[data-auto] #room-cat,#room-view[data-auto] #room-cat .mascot{animation:none!important;transition:none!important}}
 
@@ -848,6 +848,11 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
 .bath-stage:is([data-effect=dry],[data-effect=dryer]) #bath-cat,.bath-stage:is([data-effect=dry],[data-effect=dryer]) #bath-cat-layer,.bath-stage[data-effect=dry] #bath-towel,.bath-stage[data-effect=dryer] #bath-dryer-rig{display:none!important}
 @media(prefers-reduced-motion:reduce){.bath-stage *,.bath-stage::after{animation:none!important}}
 
+
+/* A pose never relocates the cat. Explicit cushion interactions keep their own destination. */
+#room-view:not([data-auto]):not([data-cushion-action]):is([data-room=curl],[data-room=sleep]) #room-cat{left:var(--room-cat-left,33%);bottom:var(--room-cat-bottom,10%);width:var(--room-cat-width,32%)}
+#room-view:not([data-cushion-action]) .room-item[data-kind=bed]{animation:none}
+#room-view:not([data-cushion-action])[data-room=sleep] .room-zzz{left:calc(var(--room-cat-left,33%) + var(--room-cat-width,32%) * .8);bottom:calc(var(--room-cat-bottom,10%) + var(--room-cat-width,32%) * .8)}
 </style>
 <p class="playtime-reminder" id="playtime-reminder" role="status" hidden></p>
 <div class="page">
@@ -1034,7 +1039,7 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
           <label class="care-mood">ごきげん<span class="care-track" aria-hidden="true"><span></span></span><meter id="mood" min="0" max="100" value="60"></meter></label>
         </div>
         <p id="room-message" class="momo-bubble" role="status">モモを タップして なでてね。</p>
-        <div class="room-choices">
+        <div class="room-choices"><button class="button room-simple-action" type="button" id="momo-mail-open" aria-haspopup="dialog">📮 おてがみ<span id="momo-mail-badge" hidden></span></button>
           <button class="button room-simple-action" type="button" id="use-food"><img class="ui-button-icon" data-ui-icon="bowl" alt="">ごはん</button>
           <button class="button room-simple-action" type="button" id="use-toy"><img class="ui-button-icon" data-ui-icon="wand" alt="">あそぶ</button>
           <button class="button room-simple-action" type="button" id="room-to-bath"><svg class="ui-button-icon" viewBox="0 0 56 54" aria-hidden="true" focusable="false">
@@ -3030,6 +3035,7 @@ const autoCat = $("room-cat");
 let roomEntryTimerA = null;
 let roomEntryTimerB = null;
 let lastRoomSpawn = "";
+let roomCatPosition={left:33,bottom:10,width:32,z:2};
 const roomSpawnPresets = [
   {id:"floor-left", left:14, bottom:10, width:31, z:2},
   {id:"window-front", left:38, bottom:22, width:28, z:2},
@@ -3045,6 +3051,7 @@ function clearRoomEntryTimers() {
   roomEntryTimerB = null;
 }
 function setRoomSpawnPosition(left,bottom,width,z=2) {
+  roomCatPosition={left,bottom,width,z};
   autoRoom.style.setProperty("--room-cat-left", left + "%");
   autoRoom.style.setProperty("--room-cat-bottom", bottom + "%");
   autoRoom.style.setProperty("--room-cat-width", width + "%");
@@ -3060,8 +3067,8 @@ function randomizeRoomCatSpawn() {
     setRoomSpawnPosition(pick.left, pick.bottom, pick.width, pick.z);
     return;
   }
+  setRoomSpawnPosition(pick.start.left,pick.start.bottom,pick.start.width,pick.z);
   autoRoom.dataset.auto = "walk";
-  autoPosition(pick.start.left, pick.start.bottom, pick.start.width);
   roomEntryTimerA = setTimeout(() => {
     if (screen !== "room" || autoRoom.dataset.room !== "idle") return;
     autoPosition(pick.end.left, pick.end.bottom, pick.end.width);
@@ -3070,7 +3077,7 @@ function randomizeRoomCatSpawn() {
     if (screen !== "room" || autoRoom.dataset.room !== "idle") return;
     delete autoRoom.dataset.auto;
     setRoomSpawnPosition(pick.end.left, pick.end.bottom, pick.end.width, pick.z);
-  }, 1500);
+  }, 1850);
 }
 function autoRoomAvailable() {
   return screen === "room" && !document.hidden && !litterVisit &&
@@ -3084,11 +3091,9 @@ function resetAutoRoom() {
   for (const prop of ["--auto-x","--auto-y","--auto-width"]) autoRoom.style.removeProperty(prop);
 }
 function autoPosition(x,y,w=30) {
-  const oldX=parseFloat(autoRoom.style.getPropertyValue("--auto-x"))||33;
+  const oldX=roomCatPosition.left;
   autoRoom.style.setProperty("--walk-facing",x>oldX?"-1":"1");
-  autoRoom.style.setProperty("--auto-x",x+"%");
-  autoRoom.style.setProperty("--auto-y",y+"%");
-  autoRoom.style.setProperty("--auto-width",w+"%");
+  setRoomSpawnPosition(x,y,w,2);
 }
 function autoMessage(text,thought=false) {
   $("room-message").textContent=text;
@@ -3107,37 +3112,37 @@ function startAutoMoment(kind) {
   clearRoomEntryTimers();
   lastAutoMoment=kind;
   const night=autoRoom.dataset.night==="true";
-  autoRoom.dataset.auto="walk";
   autoRoom.dataset.room="idle";
   const finish=()=>{autoMessage("モモを タップして なでてね。");clearRoom();};
-  if(kind==="walk") {
+  // Only locomotion changes the resting point. Other poses use its current coordinates.
+  if(kind==="walk" && roomCatPosition.z<=2) {
+    autoRoom.dataset.auto="walk";
     autoMessage("てくてく… おさんぽ にゃ。");
-    autoPosition(13,12,29);
-    autoAfter(1850,()=>{autoPosition(43,12,29);autoAfter(1850,()=>{autoPosition(33,10,32);autoAfter(1750,finish);});});
+    const first=roomCatPosition.left>30?13:43;
+    autoPosition(first,12,29);
+    autoAfter(1850,()=>{autoPosition(first===13?43:13,12,29);autoAfter(1850,finish);});
   } else if(kind==="sun") {
-    autoMessage("ひなたぼっこ しようっと。");autoPosition(22,23,29);
-    autoAfter(1750,()=>{autoRoom.dataset.auto="sun";autoRoom.dataset.room="loaf";autoMessage("ぽかぽか… きもちいいにゃ。",true);autoAfter(7000,finish);});
+    autoRoom.dataset.auto="sun";autoRoom.dataset.room="loaf";
+    autoMessage("ぽかぽか… きもちいいにゃ。",true);autoAfter(7000,finish);
   } else if(kind==="nap") {
-    autoMessage("クッションで ひとやすみ。");autoPosition(35,5,34);
-    autoAfter(1750,()=>{autoRoom.dataset.auto="nap";autoRoom.dataset.room="sleep";autoMessage("すやすや…",true);autoAfter(night?17000:11000,finish);});
+    autoRoom.dataset.auto="nap";autoRoom.dataset.room="sleep";
+    autoMessage("すやすや…",true);autoAfter(night?17000:11000,finish);
   } else if(kind==="greet") {
-    autoMessage("ゆゆ、あそびに きたよ！");autoPosition(33,3,39);
-    autoAfter(1750,()=>{autoRoom.dataset.auto="greet";autoMessage("にゃ〜 ♡");autoAfter(2200,finish);});
+    autoRoom.dataset.auto="greet";autoMessage("にゃ〜 ♡");autoAfter(2200,finish);
   } else if(["stretch","belly","lick","curious","front","tongue","sit"].includes(kind)) {
     autoRoom.dataset.auto=kind;
-    autoPosition(33,9,34);
     autoMessage({stretch:"のびーっ！",belly:"ごろん… なでてにゃ。",lick:"ぺろぺろ…",curious:"ん？ なにかにゃ？",front:"ちょこん。",tongue:"ぺろっ！",sit:"のびーっ！"}[kind]);
     autoAfter(3500,finish);
-  } else if(kind==="toy") {
+  } else if(kind==="toy" && roomCatPosition.z<=2) {
+    autoRoom.dataset.auto="walk";
     const toy=$("room-yarn");
     const scene=autoRoom.getBoundingClientRect(), box=toy.getBoundingClientRect();
     const x=Math.max(10,Math.min(46,(box.left+box.width/2-scene.left)/Math.max(1,scene.width)*100-15));
     autoMessage("おもちゃ、みーつけた！");autoPosition(x,10,30);
     autoAfter(1750,()=>{autoRoom.dataset.auto="look";autoRoom.dataset.room="tail";autoMessage("しっぽ ふりふり♪");autoAfter(3300,finish);});
   } else {
-    autoRoom.dataset.auto="look";autoRoom.dataset.room=kind;
-    autoMessage(kind==="blink"?"モモが こっちを 見たよ。":"くるん。",kind==="curl");
-    if(kind==="curl") autoPosition(34,5,34);
+    autoRoom.dataset.auto="look";autoRoom.dataset.room=kind==="curl"?"curl":"blink";
+    autoMessage(kind==="curl"?"くるん。":"モモが こっちを 見たよ。",kind==="curl");
     autoAfter(3500,finish);
   }
   return true;
@@ -3150,9 +3155,10 @@ function scheduleRoomIdle() {
     if(!autoRoomAvailable() || autoRoom.dataset.room!=="idle") {scheduleRoomIdle();return;}
     const night=autoRoom.dataset.night==="true";
     const sunny=!night && !["rain","snow","cloud"].includes(autoRoom.dataset.weather);
-    const choices=["walk","greet","blink","curl","belly","lick","curious","front","tongue","stretch"];
+    const choices=["greet","blink","curl","belly","lick","curious","front","tongue","stretch"];
+    if(roomCatPosition.z<=2) choices.push("walk");
     if(sunny) choices.push("sun");
-    if(!$("room-yarn").hidden) choices.push("toy");
+    if(roomCatPosition.z<=2 && !$("room-yarn").hidden) choices.push("toy");
     if(night) choices.push("nap","nap");
     const pool=choices.filter(k=>k!==lastAutoMoment);
     startAutoMoment(pool[Math.floor(Math.random()*pool.length)]);
@@ -3191,6 +3197,7 @@ function clearRoom(schedule = true) {
     cat.style.removeProperty("--chase-y");
   }
   $("room-view").dataset.room = "idle";
+  delete autoRoom.dataset.cushionAction;
   $("room-message").dataset.thought = "false";
   $("room-fish").hidden = true;
   if (schedule) {
@@ -3203,11 +3210,13 @@ function clearRoom(schedule = true) {
     }
   }
 }
-function playInRoom(action,message,duration) {
+function playInRoom(action,message,duration,cushionAction=false) {
   if (litterVisit || $("room-view").dataset.room === "fish") return false;
   clearRoom(false);
   $("room-tray").hidden = true;
   const room = $("room-view");
+  if(cushionAction){room.dataset.cushionAction="yes";setRoomSpawnPosition(34,5,32,2);}
+  else if(["fish","wand","yarn"].includes(action))setRoomSpawnPosition(33,10,32,2);
   if (action === "fish") $("room-fish").hidden = false;
   void room.offsetWidth;
   room.dataset.room = action;
@@ -3242,6 +3251,7 @@ function startButterflyChase(flight) {
   clearRoom(false);
   const room = $("room-view");
   const cat = $("room-cat");
+  setRoomSpawnPosition(35,10,29,2);
   room.dataset.room = "butterfly";
   $("room-message").textContent = "ちょうちょだ！ まてまて〜";
   const startedAt = performance.now();
@@ -3309,7 +3319,7 @@ let cushionMoment = 0;
 $("room-bed").addEventListener("click",() => {
   const moment = cushionMoments[cushionMoment];
   cushionMoment = (cushionMoment + 1) % cushionMoments.length;
-  playInRoom(...moment);
+  playInRoom(...moment,true);
 });
 const foodLooks = {fish:["🐟","おさかな"],kibble:["🥣","カリカリ"],cupcake:["🧁","カップケーキ"],milk:["🥛","ねこミルク"],churu:["","ちゅーる"],banana:["","バナナ"]};
 const mealLooks = {...foodLooks,water:["","お水"]};
@@ -3423,6 +3433,13 @@ function showRoomChoices(type) {
   quietAutoRoom();
   if (litterVisit || $("room-view").dataset.room === "fish") return;
   const tray = $("room-tray");
+  if(!tray.hidden && tray.dataset.choiceType===type){
+    tray.hidden=true;
+    $("room-message").textContent="モモを タップして なでてね。";
+    scheduleRoomIdle();
+    return;
+  }
+  tray.dataset.choiceType=type;
   const looks = type === "food" ? mealLooks : toyLooks;
   const ids = Object.keys(looks).filter(id => id === "water" || owns(id));
   tray.replaceChildren();
@@ -5248,4 +5265,6 @@ startPlaytimeReminder();
 @keyframes rinse-new-foam{0%,20%{opacity:1}85%,100%{opacity:0}}
 #bath-stage #bath-cat[data-new-art=half],#bath-stage #bath-cat[data-new-art=normal]{width:35%;left:8%;bottom:9%}
 @media(prefers-reduced-motion:reduce){#bath-stage[data-effect=rinse] .bath-rinse-wet-art{opacity:1}#bath-stage[data-effect=rinse] .original-foam-cat{opacity:0}}
-</style></body></html>
+</style><style>#momo-mail-dialog{width:min(96vw,650px);max-width:none;height:min(90dvh,800px);max-height:94dvh;border:2px solid #b68e6b;border-radius:22px;padding:8px;background:#fff7e9;color:#684637;overflow:hidden}#momo-mail-dialog::backdrop{background:#3c291d80}#momo-mail-dialog[open]{display:flex;flex-direction:column;gap:6px}#momo-mail-dialog iframe{display:block;width:100%;flex:1;min-height:0;border:0;border-radius:14px}#momo-mail-close{align-self:flex-end}#momo-mail-badge{background:#d95168;color:white;border-radius:12px;padding:0 6px;font-size:12px}</style>
+<dialog id="momo-mail-dialog" aria-label="モモゆうびんきょく"><button class="button" id="momo-mail-close" type="button">とじる ×</button><iframe id="momo-mail-frame" title="モモゆうびんきょく" src="momo-mail.html?role=mother"></iframe></dialog>
+<script>(()=>{const d=document.getElementById('momo-mail-dialog'),f=document.getElementById('momo-mail-frame'),badge=document.getElementById('momo-mail-badge');const tell=()=>f.contentWindow?.postMessage({type:'momo-mail-visible',visible:d.open},location.origin==='null'?'*':location.origin);document.getElementById('momo-mail-open').addEventListener('click',()=>{d.showModal();tell();});document.getElementById('momo-mail-close').addEventListener('click',()=>d.close());d.addEventListener('close',tell);f.addEventListener('load',tell);window.addEventListener('message',e=>{if(e.source!==f.contentWindow||e.origin!==location.origin||e.data?.type!=='momo-mail-unread')return;const n=Number(e.data.count)||0;badge.hidden=n<=0;badge.textContent=n>99?'99+':String(n);});})();</script></body></html>
