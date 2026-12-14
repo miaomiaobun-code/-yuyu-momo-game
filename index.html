@@ -747,7 +747,13 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
  }
  .bath-wind path{stroke-dasharray:12 8;animation:dryer-wind .48s linear infinite}
  @keyframes dryer-wind{to{stroke-dashoffset:-40}}
- .bath-sparkles{display:none;position:absolute;left:14%;bottom:47%;z-index:5;color:#eca925;text-shadow:0 0 5px #fff7b5;font-size:clamp(15px,5vw,24px);pointer-events:none}
+ .bath-sparkles{display:none;position:absolute;left:8%;bottom:34%;width:48%;height:34%;z-index:5;pointer-events:none}
+.bath-sparkles span{position:absolute;color:#eca925;text-shadow:0 0 5px #fff7b5;font-size:var(--size);animation:bath-sparkle 1.3s var(--delay,0s) ease-out both}
+.bath-sparkles span:nth-child(1){left:16%;top:36%;--size:clamp(16px,4.4vw,23px);--delay:0s}
+.bath-sparkles span:nth-child(2){left:52%;top:12%;--size:clamp(14px,3.8vw,20px);--delay:.08s}
+.bath-sparkles span:nth-child(3){left:72%;top:42%;--size:clamp(18px,4.7vw,26px);--delay:.16s}
+.bath-sparkles span:nth-child(4){left:34%;top:68%;--size:clamp(13px,3.5vw,18px);--delay:.24s}
+.bath-sparkles span:nth-child(5){left:82%;top:70%;--size:clamp(12px,3.3vw,17px);--delay:.32s}
  .bath-thanks{position:absolute;left:5%;bottom:52%;max-width:54%;z-index:6;padding:.47em .86em;border:1.5px solid #d69fae;background:#fff6fa;border-radius:1.7em;text-align:center;font-size:clamp(12px,3.5vw,18px);line-height:1.3;font-weight:800;color:#754557;box-shadow:0 3px 0 #f0c5d36e;display:none}
 .bath-thanks::after{content:"";position:absolute;bottom:-6px;left:23%;width:11px;height:11px;transform:rotate(37deg);background:inherit;border-right:1.5px solid #d69fae;border-bottom:1.5px solid #d69fae;border-radius:0 0 4px 2px}
 .bath-thanks-paw{display:inline-block;width:.92em;height:.92em;margin-left:.22em;vertical-align:-.06em;fill:#ae6380}
@@ -1168,7 +1174,7 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
         <img class="bath-towel" id="bath-towel" alt="" hidden>
         <div class="bath-dryer-rig" id="bath-dryer-rig" hidden aria-hidden="true"><img class="bath-dryer" id="bath-dryer" alt="">
         <svg class="bath-wind" id="bath-wind" viewBox="0 0 100 65" hidden><g stroke="#53a9d3" stroke-width="5" fill="none" stroke-linecap="round"><path d="M0 14Q28 3 49 16T100 14"/><path d="M0 32Q25 20 49 32T100 32"/><path d="M0 49Q20 40 48 50T100 49"/></g></svg></div>
-        <span class="bath-sparkles">✦　✧</span>
+        <div class="bath-sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span></div>
         <span class="bath-thanks">さっぱりしたにゃ！<br>ありがとうにゃ<svg class="bath-thanks-paw" viewBox="0 0 36 34" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4" ry="5" transform="rotate(-22 7 12)"/>
               <ellipse cx="15" cy="7" rx="4" ry="5"/><ellipse cx="24" cy="7" rx="4" ry="5"/>
               <ellipse cx="31" cy="13" rx="4" ry="5" transform="rotate(22 31 13)"/>
@@ -3684,7 +3690,7 @@ function renderBath() {
   $("bath-water-level").style.display = step > 0 ? "" : "none";
   $("bath-cat-layer").style.display = step >= 2 && step <= 4 ? "" : "none";
   $("bath-cat-layer").removeAttribute("hidden");
-  $("bath-cat").toggleAttribute("hidden",step < 5 && effect !== "enter");
+  $("bath-cat").toggleAttribute("hidden",(step < 5 || (step === 5 && !effect)) && effect !== "enter");
   $("bath-steam").toggleAttribute("hidden",step === 0 || step > 4 || effect === "fill" || effect === "dry");
   $("bath-water").toggleAttribute("hidden",effect !== "fill" && (step !== 0 || water < 2));
   $("bath-duck").toggleAttribute("hidden",step === 0 || effect === "fill");
@@ -3706,7 +3712,7 @@ function renderBath() {
   if (step === 2 || step === 3 || effect === "rinse") drawBathFoam(step === 3 || effect === "rinse");
   else delete $("bath-suds").dataset.foam;
   scheduleBathBubbles();
-  const bathArt = effect === "dry" ? "towel" : effect === "dryer" ? "blow" : step === 5 ? "half" : step === 6 ? "normal" : "";
+  const bathArt = effect === "dry" ? "towel" : effect === "dryer" ? "blow" : step === 6 ? "normal" : "";
   const floorCat = $("bath-cat");
   if (effect === "dry" || effect === "dryer") {
     const img = stage.querySelector(effect === "dry" ? ".bath-gif-cat--towel" : ".bath-gif-cat--blow");
