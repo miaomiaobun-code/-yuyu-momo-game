@@ -1033,7 +1033,7 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
           <label class="care-mood">ごきげん<span class="care-track" aria-hidden="true"><span></span></span><meter id="mood" min="0" max="100" value="60"></meter></label>
         </div>
         <p id="room-message" class="momo-bubble" role="status">モモを タップして なでてね。</p>
-        <div class="room-choices">
+        <div class="room-choices"><button class="button room-simple-action" type="button" id="momo-mail-open" aria-haspopup="dialog">📮 おてがみ<span id="momo-mail-badge" hidden></span></button>
           <button class="button room-simple-action" type="button" id="use-food"><img class="ui-button-icon" data-ui-icon="bowl" alt="">ごはん</button>
           <button class="button room-simple-action" type="button" id="use-toy"><img class="ui-button-icon" data-ui-icon="wand" alt="">あそぶ</button>
           <button class="button room-simple-action" type="button" id="room-to-bath"><svg class="ui-button-icon" viewBox="0 0 56 54" aria-hidden="true" focusable="false">
@@ -2035,6 +2035,7 @@ function migrateState(data) {
 }
 
 function valid(data) {
+  if (!data || !Number.isSafeInteger(data.extraCoinCredit ?? 0) || (data.extraCoinCredit ?? 0) < 0) return false;
   if (!data || !Number.isInteger(data.miniPlays ?? 0) || (data.miniPlays ?? 0) < 0 || (data.miniPlays ?? 0) > 999999 || !validLitterCare(data.litterCare) || !Number.isInteger(data.bathStep ?? 0) || (data.bathStep ?? 0) < 0 || (data.bathStep ?? 0) > (data.bathTankPaid === undefined ? 5 : 6) || (data.bathTankPaid !== undefined && typeof data.bathTankPaid !== "boolean")) return false;
   if (!validKanjiSeen(data.kanjiSeen) || !validQuizSeen(data.quizSeen) || !Number.isInteger(data.kanjiPhase ?? 0) || (data.kanjiPhase ?? 0) < 0 || (data.kanjiPhase ?? 0) > 7) return false;
   const oldWater = legacyBathWaterCount(data);
@@ -2107,7 +2108,7 @@ function coins(data) {
   const previousPriceCredit = legacy.toilet * (goods.toilet.price - 8) + legacy.litter * (goods.litter.price - 3);
   const raisedPayRounds = data.raisedPayRounds ?? 0;
   const earnings = (data.kanji - raisedPayRounds) * previousCoinsPerRound + raisedPayRounds * coinsPerRound + (data.bonusRounds ?? 0) * bonusPremium;
-  return (data.startingCoins ?? 0) + earnings - Math.max(0,(data.miniPlays ?? 0)-1-(data.used?.miniTicket ?? 0))*miniTicketPrice - (data.fishBought ?? 0) * goods.fish.price - (data.yarn ? goods.yarn.price : 0) - (data.scarf ? 9 : 0) - newSpend + previousPriceCredit + marketCredit(data) + legacyBathWaterCount(data) * (goods.bathWater.price - 2);
+  return (data.startingCoins ?? 0) + (data.extraCoinCredit ?? 0) + earnings - Math.max(0,(data.miniPlays ?? 0)-1-(data.used?.miniTicket ?? 0))*miniTicketPrice - (data.fishBought ?? 0) * goods.fish.price - (data.yarn ? goods.yarn.price : 0) - (data.scarf ? 9 : 0) - newSpend + previousPriceCredit + marketCredit(data) + legacyBathWaterCount(data) * (goods.bathWater.price - 2);
 }
 
 // Preserve historical 4-coin water units; one new tank contains two units.
@@ -2234,7 +2235,7 @@ function makeRecordCode(data) {
     to36(data.legacyCare.toilet * 1000 + data.legacyCare.litter),
     to36(data.litterCare.sand + (litterCapacity + 1) * litterStages.indexOf(data.litterCare.stage)),
     to36(Number(data.litterCare.day.replaceAll("-",""))),to36(Number(data.litterCare.emergencyDay.replaceAll("-",""))),
-    "0",to36(data.raisedPayRounds ?? 0),to36(legacyGiftCount(data)),to36(oldGiftOrderCount(data)),
+    to36(data.extraCoinCredit ?? 0),to36(data.raisedPayRounds ?? 0),to36(legacyGiftCount(data)),to36(oldGiftOrderCount(data)),
     to36(marketCredit(data)),to36(recordGoods.indexOf(data.roomToy) + 1),
     to36(data.startingCoins ?? 0),
     (data.giftHistory ?? []).map(place => to36(surpriseGifts.findIndex(gift => gift.place === place))).join(""),
@@ -2261,6 +2262,7 @@ function readRecordCode(value) {
   const [kanji,fruit,fed,delivered,opened,fishBought,fishUsed,flags,hatBits,look,equipped] = numbers;
   const data = {
     ...newState(),kanji,fruit,fed,delivered,opened,fishBought,fishUsed,bonusRounds:fields[14] ? from36(fields[14]) : 0,
+    extraCoinCredit:fields.length >= 20 ? from36(fields[19]) : 0,
     raisedPayRounds:fields.length >= 21 ? from36(fields[20]) : 0,
     legacyGifts:fields.length >= 22 ? from36(fields[21]) : opened,
     oldGiftOrderCount:fields.length >= 23 ? from36(fields[22]) : opened,
@@ -5197,4 +5199,6 @@ startPlaytimeReminder();
 @keyframes rinse-new-foam{0%,20%{opacity:1}85%,100%{opacity:0}}
 #bath-stage #bath-cat[data-new-art=half],#bath-stage #bath-cat[data-new-art=normal]{width:35%;left:8%;bottom:9%}
 @media(prefers-reduced-motion:reduce){#bath-stage[data-effect=rinse] .bath-rinse-wet-art{opacity:1}#bath-stage[data-effect=rinse] .original-foam-cat{opacity:0}}
-</style></body></html>
+</style><style>#momo-mail-dialog{width:min(96vw,650px);max-width:none;height:min(90dvh,800px);max-height:94dvh;border:2px solid #b68e6b;border-radius:22px;padding:8px;background:#fff7e9;color:#684637;overflow:hidden}#momo-mail-dialog::backdrop{background:#3c291d80}#momo-mail-dialog[open]{display:flex;flex-direction:column;gap:6px}#momo-mail-dialog iframe{display:block;width:100%;flex:1;min-height:0;border:0;border-radius:14px}#momo-mail-close{align-self:flex-end}#momo-mail-badge{background:#d95168;color:white;border-radius:12px;padding:0 6px;font-size:12px}</style>
+<dialog id="momo-mail-dialog" aria-label="モモゆうびんきょく"><button class="button" id="momo-mail-close" type="button">とじる ×</button><iframe id="momo-mail-frame" title="モモゆうびんきょく" src="momo-mail.html?v=local1&amp;role=child"></iframe></dialog>
+<script>(()=>{const d=document.getElementById('momo-mail-dialog'),f=document.getElementById('momo-mail-frame'),badge=document.getElementById('momo-mail-badge');const tell=()=>f.contentWindow?.postMessage({type:'momo-mail-visible',visible:d.open},location.origin==='null'?'*':location.origin);document.getElementById('momo-mail-open').addEventListener('click',()=>{d.showModal();tell();});document.getElementById('momo-mail-close').addEventListener('click',()=>d.close());d.addEventListener('close',tell);f.addEventListener('load',tell);window.addEventListener('message',e=>{if(e.source!==f.contentWindow||e.origin!==location.origin||e.data?.type!=='momo-mail-unread')return;const n=Number(e.data.count)||0;badge.hidden=n<=0;badge.textContent=n>99?'99+':String(n);});})();</script></body></html>
