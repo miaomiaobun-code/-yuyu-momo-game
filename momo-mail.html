@@ -1,380 +1,228 @@
-<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>モモゆうびんきょく</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#fff7e9;color:#684637;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Maru Gothic ProN",sans-serif;min-height:100dvh}
-main{max-width:620px;margin:auto;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;min-height:100dvh;max-height:100dvh;overflow:auto;gap:10px}
-header{text-align:center;padding:8px;background:#ffe3c0;border:2px solid #c28f69;border-radius:22px;flex-shrink:0}
-header>div{line-height:1.2}
-h1{font-size:21px;margin:4px}
-p{margin:4px 0}
-small{font-size:12px}
-button,input,textarea{font:inherit;color:inherit}
-button{background:#ffe4ec;border:1.5px solid #c28f83;border-radius:15px;padding:9px 15px;min-height:44px;font-weight:700;cursor:pointer}
-button:disabled{opacity:.45;cursor:default}
-#status{padding:7px 12px;border-radius:12px;background:#fff0cb;font-size:13px;overflow-wrap:anywhere}
-#history{min-height:110px;flex:1;overflow-y:auto;background:#fffdf7;border:1px solid #e3c7a7;border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:12px}
-.message{max-width:85%;align-self:flex-start}
-.message.mine{align-self:flex-end}
-.name{font-size:12px;color:#886553;padding:0 6px}
-.bubble{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff0ca;border:1px solid #e6cd9a;padding:9px 13px;border-radius:5px 18px 18px 18px}
-.mine .bubble{background:#fce0e9;border-color:#e3b1c1;border-radius:18px 5px 18px 18px}
-.mine .name{text-align:right}
-textarea,input{width:100%;padding:10px;background:white;border:1.5px solid #d8b49b;border-radius:12px}
-textarea{resize:vertical;min-height:62px;max-height:130px}
-#composer{display:grid;gap:8px;position:sticky;bottom:0;background:#fff7e9;padding-bottom:4px}
-.quick{display:flex;gap:6px;flex-wrap:wrap}
-.quick button{font-size:19px;padding:5px 12px}
-#send{background:#cde8bd;border-color:#8ca77a}
-#login{display:grid;gap:8px;padding:12px;background:#fffdf7;border:1px solid #e3c7a7;border-radius:18px}
-#login label{font-size:13px;display:grid;gap:3px}
-#account{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
-#logout{min-height:36px;padding:5px 10px;font-size:12px}
-[hidden]{display:none!important}
-#standalone{display:flex;gap:8px;justify-content:center}
-#note{font-size:11px;text-align:center;color:#906e57;margin:0}
-#composer,#account,#status,#login,#standalone{flex-shrink:0}
-.pending .bubble{opacity:.72}
-.empty{text-align:center;color:#906e57;margin:auto}
-@media(max-height:550px){
-header>div,header small,#note{display:none}
-h1{font-size:17px}
-header{padding:5px}
-main{max-height:none}
-#history{min-height:140px;max-height:45dvh}
-}
-</style>
-</head>
-<body>
-<main>
-<header>
-<div style="font-size:34px">🐈 💌 📮</div>
-<h1>モモゆうびんきょく</h1>
-<p id="subtitle"></p>
-<small>ママと ゆゆの おてがみ</small>
-</header>
-
-<div id="standalone" hidden>
-<button data-role="child">ゆゆ</button>
-<button data-role="mother">ママ</button>
-</div>
-
-<div id="status" role="status">よみこみ中…</div>
-<button id="refresh" type="button" hidden>もういちど つなぐ</button>
-
-<form id="login" hidden>
-<p>ママと いっしょに ログインしてね。</p>
-<label>メールアドレス
-<input id="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
-</label>
-<label>パスワード
-<input id="password" type="password" autocomplete="current-password" required>
-</label>
-<button id="login-button">ログイン</button>
-</form>
-
-<div id="account" hidden>
-<span id="who"></span>
-<button id="logout">ログアウト</button>
-</div>
-
-<div id="history" hidden role="log" aria-label="おてがみ" aria-live="polite"></div>
-
-<form id="composer" hidden>
-<textarea id="text" maxlength="500" placeholder="おてがみを かいてね…" aria-label="おてがみ"></textarea>
-<div class="quick">
-<button type="button">💕</button>
-<button type="button">🐈</button>
-<button type="button">✨</button>
-<button type="button">😊</button>
-</div>
-<button id="send" type="submit">💌 おくる</button>
-</form>
-
-<p id="note">インターネットに つながっていると おてがみが とどくよ。</p>
-</main>
-
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>モモゆうびんきょく</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fff7e9;color:#684637;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Maru Gothic ProN",sans-serif}main{max-width:620px;margin:auto;padding:12px;display:flex;flex-direction:column;min-height:100dvh;gap:10px}header{text-align:center;padding:12px;background:#ffe3c0;border:2px solid #c28f69;border-radius:22px}h1{font-size:21px;margin:4px}p{margin:4px 0}small{font-size:12px}button,input,textarea{font:inherit;color:inherit}button{background:#ffe4ec;border:1.5px solid #c28f83;border-radius:15px;padding:9px 15px;min-height:44px;font-weight:700;cursor:pointer}button:disabled{opacity:.45;cursor:default}#status{padding:7px 12px;border-radius:12px;background:#fff0cb;font-size:13px}#history{height:clamp(180px,45dvh,440px);overflow:auto;background:#fffdf7;border:1px solid #e3c7a7;border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:12px}.message{max-width:85%;align-self:flex-start}.message.mine{align-self:flex-end}.name{font-size:12px;color:#886553;padding:0 6px}.bubble{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff0ca;border:1px solid #e6cd9a;padding:9px 13px;border-radius:5px 18px 18px 18px}.mine .bubble{background:#fce0e9;border-color:#e3b1c1;border-radius:18px 5px 18px 18px}.mine .name{text-align:right}textarea,input{width:100%;padding:10px;background:white;border:1.5px solid #d8b49b;border-radius:12px}textarea{resize:vertical;min-height:70px}#composer{display:grid;gap:8px}.quick{display:flex;gap:6px;flex-wrap:wrap}.quick button{font-size:19px;padding:5px 12px}#send{background:#cde8bd;border-color:#8ca77a}#login{display:grid;gap:8px}#account{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px} [hidden]{display:none!important}#standalone{display:flex;gap:8px;justify-content:center}#note{font-size:12px;text-align:center;color:#906e57}
+body{min-height:100dvh}main{padding-bottom:max(12px,env(safe-area-inset-bottom));min-height:100dvh;max-height:100dvh;overflow:auto}header{flex-shrink:0;padding:8px}header>div{line-height:1.2}#history{height:auto;min-height:110px;flex:1;overflow-y:auto}#composer,#account,#status,#login,#standalone{flex-shrink:0}#composer{position:sticky;bottom:0;background:#fff7e9;padding-bottom:4px}#logout{min-height:36px;padding:5px 10px;font-size:12px}#login{padding:12px;background:#fffdf7;border:1px solid #e3c7a7;border-radius:18px}#login label{font-size:13px;display:grid;gap:3px}textarea{min-height:62px;max-height:130px}#note{margin:0;font-size:11px}#status{overflow-wrap:anywhere}.pending .bubble{opacity:.72}.empty{text-align:center;color:#906e57;margin:auto} @media(max-height:550px){header>div,header small,#note{display:none}h1{font-size:17px}header{padding:5px}main{max-height:none}#history{min-height:140px;max-height:45dvh}} 
+</style></head><body><main><header><div style="font-size:34px">🐈 💌 📮</div><h1>モモゆうびんきょく</h1><p id="subtitle"></p><small>ママと ゆゆの おてがみ</small></header><div id="standalone" hidden><button data-role="child">ゆゆ</button><button data-role="mother">ママ</button></div><div id="status" role="status">よみこみ中…</div><button id="refresh" type="button" hidden>もういちど つなぐ</button><form id="login" hidden><p>ママと いっしょに ログインしてね。</p><label>メールアドレス<input id="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></label><label>パスワード<input id="password" type="password" autocomplete="current-password" required></label><button id="login-button">ログイン</button></form><div id="account" hidden><span id="who"></span><button id="logout">ログアウト</button></div><div id="history" hidden role="log" aria-label="おてがみ" aria-live="polite"></div><form id="composer" hidden><textarea id="text" maxlength="500" placeholder="おてがみを かいてね…" aria-label="おてがみ"></textarea><div class="quick"><button type="button">💕</button><button type="button">🐈</button><button type="button">✨</button><button type="button">😊</button></div><button id="send" type="submit">💌 おくる</button></form><p id="note">インターネットに つながっていると おてがみが とどくよ。</p></main>
 <script type="module">
 const $=id=>document.getElementById(id);
 const role=new URLSearchParams(location.search).get('role')==='child'?'child':'mother';
 const names={child:'ゆゆ',mother:'ママ'};
-const uids={
-child:'geroWq6UzbMmQvddHJua8A5Az0s2',
-mother:'oUD78yllHtO80IuHQxnJL9ztGV82'
-};
+const uids={child:'geroWq6UzbMmQvddHJua8A5Az0s2',mother:'oUD78yllHtO80IuHQxnJL9ztGV82'};
 const other=role==='child'?'mother':'child';
 const readKey='momo-firebase-mail-read-v1-'+role;
-
 const config={
-apiKey:"AIzaSyCqeXwuLhmJ5eHwZui5wG8WDlHMRUqocnw",
-authDomain:"momo-mail-68125.firebaseapp.com",
-projectId:"momo-mail-68125",
-storageBucket:"momo-mail-68125.firebasestorage.app",
-messagingSenderId:"117421209677",
-appId:"1:117421209677:web:9600bff73e736a9a394404"
+  apiKey:"AIzaSyCqeXwuLhmJ5eHwZui5wG8WDlHMRUqocnw",
+  authDomain:"momo-mail-68125.firebaseapp.com",
+  projectId:"momo-mail-68125",
+  storageBucket:"momo-mail-68125.firebasestorage.app",
+  messagingSenderId:"117421209677",
+  appId:"1:117421209677:web:9600bff73e736a9a394404"
 };
-
 let visible=parent===window,auth,db,A,F,unsubscribe=null,activeUid=null,messages=[],connected=false,sending=false,loginBusy=false,lastRead=0,signature='',receivedServer=false;
-
-try{
-lastRead=Number(localStorage.getItem(readKey))||0;
-}catch{}
-
+try {lastRead=Number(localStorage.getItem(readKey))||0;}catch{}
 $('subtitle').textContent=names[role]+' → '+names[other];
 $('who').textContent=names[role]+' の ゆうびんばこ';
-
 if(parent===window){
-$('standalone').hidden=false;
-document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{
-location.search='?v=firebase1&role='+b.dataset.role;
-});
+  $('standalone').hidden=false;
+  document.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{location.search='?v=firebase1&role='+b.dataset.role;});
 }
-
-function status(t){
-$('status').textContent=t;
-}
-function badge(count){
-if(parent!==window)parent.postMessage({type:'momo-mail-unread',count},location.origin);
-}
-function controls(){
-$('send').disabled=!connected||sending||!activeUid;
-$('logout').disabled=sending;
-}
+function status(t){$('status').textContent=t;}
+function badge(count){if(parent!==window)parent.postMessage({type:'momo-mail-unread',count},location.origin);}
+function controls(){$('send').disabled=!connected||sending||!activeUid;$('logout').disabled=sending;}
 function updateUnread(){
-if(!activeUid||!receivedServer){badge(0);return;}
-const incoming=messages.filter(m=>m.senderUid===uids[other]&&m.time>0&&!m.pending);
-if(visible&&!document.hidden&&incoming.length){
-lastRead=Math.max(lastRead,...incoming.map(m=>m.time));
-try{localStorage.setItem(readKey,String(lastRead));}catch{}
+  if(!activeUid||!receivedServer){badge(0);return;}
+  const incoming=messages.filter(m=>m.senderUid===uids[other]&&m.time>0&&!m.pending);
+  if(visible&&!document.hidden&&incoming.length){
+    lastRead=Math.max(lastRead,...incoming.map(m=>m.time));
+    try{localStorage.setItem(readKey,String(lastRead));}catch{}
+  }
+  badge(incoming.filter(m=>m.time>lastRead).length);
 }
-badge(incoming.filter(m=>m.time>lastRead).length);
-}
-
 function render(){
-const next=JSON.stringify(messages);
-if(next===signature)return;
-signature=next;
-const h=$('history');
-h.replaceChildren();
-if(!messages.length){
-const p=document.createElement('p');
-p.className='empty';
-p.textContent='まだ おてがみは ないよ。';
-h.append(p);
+  const next=JSON.stringify(messages);if(next===signature)return;signature=next;
+  const h=$('history');h.replaceChildren();
+  if(!messages.length){const p=document.createElement('p');p.className='empty';p.textContent='まだ おてがみは ないよ。';h.append(p);}
+  for(const m of messages){
+    const wrap=document.createElement('div');wrap.className='message'+(m.senderUid===uids[role]?' mine':'')+(m.pending?' pending':'');
+    const name=document.createElement('div');name.className='name';
+    const when=m.time?new Date(m.time).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    name.textContent=(m.senderUid===uids.child?names.child:names.mother)+(when?' ・ '+when:'')+(m.pending?' ・ おくっています…':'');
+    const body=document.createElement('div');body.className='bubble';body.textContent=m.text;wrap.append(name,body);h.append(wrap);
+  }
+  if(visible)h.scrollTop=h.scrollHeight;
 }
-for(const m of messages){
-const wrap=document.createElement('div');
-wrap.className='message'+(m.senderUid===uids[role]?' mine':'')+(m.pending?' pending':'');
-const name=document.createElement('div');
-name.className='name';
-const when=m.time?new Date(m.time).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-name.textContent=(m.senderUid===uids.child?names.child:names.mother)+(when?' ・ '+when:'')+(m.pending?' ・ おくっています…':'');
-const body=document.createElement('div');
-body.className='bubble';
-body.textContent=m.text;
-wrap.append(name,body);
-h.append(wrap);
-}
-if(visible)h.scrollTop=h.scrollHeight;
-}
-
 function stop(){
-if(unsubscribe){unsubscribe();unsubscribe=null;}
-activeUid=null;
-connected=false;
-receivedServer=false;
-messages=[];
-signature='';
-$('history').replaceChildren();
-badge(0);
-controls();
+  if(unsubscribe){unsubscribe();unsubscribe=null;}
+  activeUid=null;connected=false;receivedServer=false;messages=[];signature='';$('history').replaceChildren();badge(0);controls();
 }
-
 function showLogin(){
-$('login').hidden=false;
-$('account').hidden=true;
-$('history').hidden=true;
-$('composer').hidden=true;
-$('refresh').hidden=true;
+  $('login').hidden=false;$('account').hidden=true;$('history').hidden=true;$('composer').hidden=true;$('refresh').hidden=true;
 }
-
 function friendly(e){
-const c=e?.code||'';
-if(c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')||c.includes('invalid-login-credentials'))return 'メールアドレスか パスワードが ちがうよ。';
-if(c.includes('network')||c.includes('unavailable'))return 'インターネットを かくにんしてね。';
-if(c.includes('permission-denied'))return 'ゆうびんばこの ルールを ママに かくにんしてもらってね。';
-if(c.includes('operation-not-allowed'))return 'Firebase の ログインせっていを かくにんしてね。';
-if(c.includes('too-many-requests'))return 'すこし まってから もういちど。';
-return 'うまく つながらなかったよ。'+(c?' ('+c+')':'');
+  const c=e?.code||'';
+  if(c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')||c.includes('invalid-login-credentials'))return 'メールアドレスか パスワードが ちがうよ。';
+  if(c.includes('network')||c.includes('unavailable'))return 'インターネットを かくにんしてね。';
+  if(c.includes('permission-denied'))return 'ゆうびんばこの ルールを ママに かくにんしてもらってね。';
+  if(c.includes('operation-not-allowed'))return 'Firebase の ログインせっていを かくにんしてね。';
+  if(c.includes('too-many-requests'))return 'すこし まってから もういちど。';
+  return 'うまく つながらなかったよ。'+(c?' ('+c+')':'');
 }
-
 function start(user){
-stop();
-activeUid=user.uid;
-$('login').hidden=true;
-$('account').hidden=false;
-$('history').hidden=false;
-$('composer').hidden=false;
-$('refresh').hidden=true;
-render();
-status('ゆうびんばこに つないでいます…');
-
-const q=F.query(F.collection(db,'momoPrivateMail'),F.orderBy('createdAt','desc'),F.limit(100));
-
-unsubscribe=F.onSnapshot(q,{includeMetadataChanges:true},snap=>{
-if(activeUid!==user.uid)return;
-connected=!snap.metadata.fromCache;
-receivedServer=receivedServer||connected;
-messages=snap.docs.map(doc=>{
-const d=doc.data({serverTimestamps:'estimate'});
-return {
-id:doc.id,
-senderUid:d.senderUid,
-text:d.text,
-time:d.createdAt?.toMillis?.()||0,
-pending:doc.metadata.hasPendingWrites
-};
-}).filter(m=>Object.values(uids).includes(m.senderUid)&&typeof m.text==='string').reverse();
-render();
-updateUnread();
-controls();
-status(connected?'🟢 ゆうびんきょくに つながっているよ':'🟡 つうしんを まっています…');
-},e=>{
-connected=false;
-controls();
-$('refresh').hidden=false;
-status(friendly(e));
-});
+  stop();activeUid=user.uid;
+  $('login').hidden=true;$('account').hidden=false;$('history').hidden=false;$('composer').hidden=false;$('refresh').hidden=true;
+  render();status('ゆうびんばこに つないでいます…');
+  const q=F.query(F.collection(db,'momoPrivateMail'),F.orderBy('createdAt','desc'),F.limit(100));
+  unsubscribe=F.onSnapshot(q,{includeMetadataChanges:true},snap=>{
+    if(activeUid!==user.uid)return;
+    connected=!snap.metadata.fromCache;receivedServer=receivedServer||connected;
+    messages=snap.docs.map(doc=>{const d=doc.data({serverTimestamps:'estimate'});return {id:doc.id,senderUid:d.senderUid,text:d.text,time:d.createdAt?.toMillis?.()||0,pending:doc.metadata.hasPendingWrites};})
+      .filter(m=>Object.values(uids).includes(m.senderUid)&&typeof m.text==='string').reverse();
+    render();updateUnread();controls();
+    status(connected?'🟢 ゆうびんきょくに つながっているよ':'🟡 つうしんを まっています…');
+  },e=>{
+    connected=false;controls();$('refresh').hidden=false;status(friendly(e));
+  });
 }
-
-$('refresh').onclick=()=>{
-if(auth?.currentUser?.uid===uids[role])start(auth.currentUser);
-else location.reload();
-};
-
+$('refresh').onclick=()=>{if(auth?.currentUser?.uid===uids[role])start(auth.currentUser);else location.reload();};
 $('login').onsubmit=async e=>{
-e.preventDefault();
-if(loginBusy||!auth)return;
-loginBusy=true;
-$('login-button').disabled=true;
-status('ログインしています…');
-try{
-const email=$('email').value.trim(),password=$('password').value;
-const result=await A.signInWithEmailAndPassword(auth,email,password);
-if(result.user.uid!==uids[role]){
-await A.signOut(auth);
-showLogin();
-status(names[role]+' の アカウントで ログインしてね。');
-}
-}catch(e){status(friendly(e));}
-finally{
-$('password').value='';
-loginBusy=false;
-$('login-button').disabled=false;
-}
+  e.preventDefault();if(loginBusy||!auth)return;
+  loginBusy=true;$('login-button').disabled=true;status('ログインしています…');
+  try{
+    const email=$('email').value.trim(),password=$('password').value;
+    const result=await A.signInWithEmailAndPassword(auth,email,password);
+    if(result.user.uid!==uids[role]){
+      await A.signOut(auth);showLogin();status(names[role]+' の アカウントで ログインしてね。');
+    }
+  }catch(e){status(friendly(e));}
+  finally{$('password').value='';loginBusy=false;$('login-button').disabled=false;}
 };
-
 $('logout').onclick=async()=>{
-if(sending)return;
-try{
-await A.signOut(auth);
-$('text').value='';
-}catch(e){status(friendly(e));}
+  if(sending)return;
+  try{await A.signOut(auth);$('text').value='';}catch(e){status(friendly(e));}
 };
-
 $('composer').onsubmit=async e=>{
-e.preventDefault();
-const text=$('text').value.trim();
-if(!text||text.length>500||sending||!connected||auth?.currentUser?.uid!==uids[role])return;
-sending=true;
-controls();
-status('おてがみを おくっています…');
-try{
-await F.addDoc(F.collection(db,'momoPrivateMail'),{
-senderUid:auth.currentUser.uid,
-text,
-createdAt:F.serverTimestamp()
-});
-if($('text').value.trim()===text)$('text').value='';
-status('💌 '+names[other]+' に おてがみが とどいたよ！');
-}catch(e){status(friendly(e));}
-finally{
-sending=false;
-controls();
-}
+  e.preventDefault();
+  const text=$('text').value.trim();
+  if(!text||text.length>500||sending||!connected||auth?.currentUser?.uid!==uids[role])return;
+  sending=true;controls();status('おてがみを おくっています…');
+  try{
+    await F.addDoc(F.collection(db,'momoPrivateMail'),{senderUid:auth.currentUser.uid,text,createdAt:F.serverTimestamp()});
+    if($('text').value.trim()===text)$('text').value='';
+    status('💌 '+names[other]+' に おてがみが とどいたよ！');
+  }catch(e){status(friendly(e));}
+  finally{sending=false;controls();}
 };
-
-document.querySelectorAll('.quick button').forEach(b=>b.onclick=()=>{
-$('text').value=($('text').value+b.textContent).slice(0,500);
-});
-
+document.querySelectorAll('.quick button').forEach(b=>b.onclick=()=>{$('text').value=($('text').value+b.textContent).slice(0,500);});
 window.addEventListener('message',e=>{
-if(e.source===parent&&e.origin===location.origin&&e.data?.type==='momo-mail-visible'){
-visible=!!e.data.visible;
-updateUnread();
-if(visible)$('history').scrollTop=$('history').scrollHeight;
-}
+  if(e.source===parent&&e.origin===location.origin&&e.data?.type==='momo-mail-visible'){
+    visible=!!e.data.visible;updateUnread();if(visible)$('history').scrollTop=$('history').scrollHeight;
+  }
 });
-
 document.addEventListener('visibilitychange',updateUnread);
 window.addEventListener('pageshow',updateUnread);
-window.addEventListener('offline',()=>{
-connected=false;
+window.addEventListener('offline',()=>{connected=false;controls();if(activeUid)status('🟡 インターネットに つながっていません。');});
+window.addEventListener('online',()=>{if(activeUid)status('🟡 つなぎなおしています…');});
 controls();
-if(activeUid)status('🟡 インターネットに つながっていません。');
-});
-window.addEventListener('online',()=>{
-if(activeUid)status('🟡 つなぎなおしています…');
-});
-controls();
-
 try{
-const base='https://www.gstatic.com/firebasejs/13.5.0/';
-const [Core,Auth,Firestore]=await Promise.all([
-import(base+'firebase-app.js'),
-import(base+'firebase-auth.js'),
-import(base+'firebase-firestore.js')
-]);
-A=Auth;
-F=Firestore;
-const app=Core.initializeApp(config,'momo-private-mail-'+role);
-auth=A.initializeAuth(app,{
-persistence:[A.browserLocalPersistence,A.indexedDBLocalPersistence]
-});
-db=F.getFirestore(app);
-
-A.onAuthStateChanged(auth,async user=>{
-if(!user){
-stop();
-showLogin();
-if(!loginBusy)status(names[role]+' の アカウントで ログインしてね。');
-return;
-}
-if(user.uid!==uids[role]){
-stop();
-showLogin();
-if(!loginBusy){
-try{await A.signOut(auth);}catch{}
-status(names[role]+' の アカウントで ログインしてね。');
-}
-return;
-}
-start(user);
-},e=>{
-stop();
-showLogin();
-status(friendly(e));
-});
-
+  // Separate named Firebase apps keep the two logins independent in shared browser storage.
+  const base='https://www.gstatic.com/firebasejs/13.5.0/';
+  const [Core,Auth,Firestore]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
+  A=Auth;F=Firestore;
+  const app=Core.initializeApp(config,'momo-private-mail-'+role);
+  auth=A.initializeAuth(app,{persistence:[A.browserLocalPersistence,A.indexedDBLocalPersistence]});
+  db=F.getFirestore(app);
+  A.onAuthStateChanged(auth,async user=>{
+    if(!user){stop();showLogin();if(!loginBusy)status(names[role]+' の アカウントで ログインしてね。');return;}
+    if(user.uid!==uids[role]){
+      stop();showLogin();
+      if(!loginBusy){try{await A.signOut(auth);}catch{}status(names[role]+' の アカウントで ログインしてね。');}
+      return;
+    }
+    start(user);
+  },e=>{stop();showLogin();status(friendly(e));});
 }catch(e){
-status('ゆうびんきょくに つなげません。インターネットを かくにんしてね。');
-$('refresh').hidden=false;
-console.error(e);
+  status('ゆうびんきょくに つなげません。インターネットを かくにんしてね。');
+  $('refresh').hidden=false;
+  console.error(e);
 }
 </script>
-</body>
-</html>
+<script>
+(()=>{
+  const mailStyle=document.createElement('style');
+  mailStyle.textContent=`
+  :root{--post-rose:#d87886;--post-ink:#674938}
+  body{background:radial-gradient(circle at 15px 15px,#e8cbb453 1px,transparent 1.5px) 0 0/30px 30px,#fff8ee;color:var(--post-ink)}
+  main{gap:9px}
+  header{position:relative;isolation:isolate;background:#fff0d8;border:2px solid #d69a78;border-radius:18px;box-shadow:0 3px 0 #dbb99b;padding:12px 10px 10px}
+  header::before{content:"";position:absolute;inset:5px;border:1px dashed #d9aa89;border-radius:12px;pointer-events:none}
+  header>div:first-child{font-size:30px!important;letter-spacing:5px}
+  header h1{font-size:21px;color:#78503e}
+  header #subtitle{width:max-content;max-width:100%;margin:5px auto;padding:2px 12px;border-radius:20px;background:#f7cbd4;font-weight:700;font-size:13px}
+  header small{display:none}
+  #status{font-size:12px;background:#fff5df;border:1px solid #ebd5b0;border-radius:11px}
+  #account{padding:0 3px}
+  #history{background:#fffdf8;border:1px solid #e6ccb4;border-radius:17px;box-shadow:inset 0 0 0 3px #fff2e5;padding:12px}
+  .message{max-width:85%}
+  .bubble{position:relative;background:#ffefd2;border:1px solid #e3bf90;box-shadow:0 2px 0 #eddbbc;border-radius:5px 15px 15px 15px;padding:10px 12px}
+  .mine .bubble{background:#fce0e7;border-color:#e9b4bd;box-shadow:0 2px 0 #edc5ce;border-radius:15px 5px 15px 15px}
+  .name{font-size:11px}
+  #composer{background:#fff8ee;padding:8px 0 5px}
+  #text{background:#fffefa;border:1.5px solid #d9b597;border-radius:14px;box-shadow:inset 0 0 0 3px #fff4e5}
+  .quick button{background:#fffdf6;border:1px solid #e4c2ab;border-radius:50%;min-width:42px;min-height:42px;padding:4px}
+  #send{background:#e9a5ad;color:#75483f;border:1.5px solid #b86e73;border-radius:16px;box-shadow:0 3px 0 #b86e73}
+  #send:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 #b86e73}
+  #login{border:1px solid #e6c7ad;background:#fffdfa}
+  #login-button{background:#f4c2cb}
+  #logout{background:#fff5e7;border-color:#d9b597}
+  @media(max-height:550px){header{padding:6px 10px}header h1{font-size:17px}header #subtitle{margin:2px auto}}
+  `;
+  document.head.appendChild(mailStyle);
+  if(parent===window)return;
+  try{
+    const doc=parent.document;
+    const house=doc.querySelector('#pet-home .house');
+    const post=doc.getElementById('momo-mail-open');
+    const badge=doc.getElementById('momo-mail-badge');
+    if(!house||!post||!badge||post.classList.contains('momo-post-prop'))return;
+    const style=doc.createElement('style');
+    style.id='momo-post-theme';
+    style.textContent=`
+    #pet-home .momo-post-prop{position:absolute;left:72.5%;top:51.2%;width:17.5%;height:19%;min-width:44px;min-height:44px;display:block;z-index:5;border:0;background:transparent;padding:0;cursor:pointer;isolation:isolate;overflow:visible;color:#694334;box-shadow:none;transform:rotate(-2deg)}
+    #pet-home .momo-post-prop:focus-visible{outline:3px dotted #d77886;outline-offset:3px;border-radius:13px}
+    #pet-home .momo-post-prop:active{transform:rotate(-2deg) scale(.94)}
+    .momo-post-box{position:absolute;inset:12% 8% 7%;background:#ea9b9d;border:2px solid #654330;border-radius:38% 36% 13% 14% / 27% 27% 11% 11%;box-shadow:inset -4px -3px #c9797d,1px 2px #8b63374d;display:flex;align-items:center;flex-direction:column;pointer-events:none}
+    .momo-post-box::before{content:"";position:absolute;top:8%;left:10%;width:78%;height:8%;border-radius:50%;background:#f7c2b9;opacity:.9}
+    .momo-post-slot{position:absolute;top:31%;left:18%;width:64%;height:8%;background:#674334;border:1px solid #654330;border-radius:4px}
+    .momo-post-label{position:absolute;top:48%;left:12%;right:12%;background:#fff0cb;border:1px solid #79533c;border-radius:3px;font-size:clamp(8px,2.45vw,14px);line-height:1.25;font-weight:900;font-family:Arial,sans-serif;letter-spacing:.04em;text-align:center}
+    .momo-post-heart{position:absolute;bottom:4%;font-size:clamp(8px,2.8vw,16px);line-height:1;color:#fff0c9;text-shadow:1px 1px #925c49}
+    .momo-post-letter{position:absolute;left:29%;top:5%;width:44%;height:24%;border:1.5px solid #674334;border-radius:3px;background:#fff9e8;transform:rotate(9deg);z-index:-1}
+    .momo-post-letter::before{content:"";position:absolute;left:15%;top:-17%;width:64%;height:69%;border-right:1px solid #a27c5d;border-bottom:1px solid #a27c5d;transform:rotate(45deg)}
+    #pet-home #momo-mail-badge{position:absolute;right:0;top:0;min-width:19px;height:19px;border:1.5px solid #fff9ec;border-radius:20px;background:#d84f66;color:white;font:bold 11px/16px sans-serif;box-shadow:0 2px 2px #68463750;padding:0 4px;text-align:center}
+    #pet-home #momo-mail-badge[hidden]{display:none!important}
+    #pet-home .momo-post-prop[data-unread=true] .momo-post-letter{animation:momoLetterWiggle 1.5s ease-in-out infinite;top:0}
+    @keyframes momoLetterWiggle{0%,100%{transform:rotate(9deg) translateY(0)}50%{transform:rotate(-8deg) translateY(-3px)}}
+    @media(prefers-reduced-motion:reduce){#pet-home .momo-post-prop[data-unread=true] .momo-post-letter{animation:none}}
+    #momo-mail-dialog{border:2px solid #d1947f;border-radius:23px;background:#fff8ee;padding:7px;box-shadow:0 6px 20px #61413240}
+    #momo-mail-close{background:#ffe0e6;border-color:#be8b77;min-height:36px;font-size:13px;padding:5px 12px}
+    `;
+    doc.head.appendChild(style);
+    post.className='momo-post-prop';
+    post.setAttribute('aria-label','モモゆうびんきょく');
+    const letter=doc.createElement('span');
+    letter.className='momo-post-letter';
+    letter.setAttribute('aria-hidden','true');
+    const box=doc.createElement('span');
+    box.className='momo-post-box';
+    box.setAttribute('aria-hidden','true');
+    box.innerHTML='<span class="momo-post-slot"></span><span class="momo-post-label">POST</span><span class="momo-post-heart">♥</span>';
+    post.replaceChildren(letter,box,badge);
+    house.appendChild(post);
+    function update(){
+      post.dataset.unread=String(!badge.hidden);
+      post.setAttribute('aria-label',badge.hidden?'モモゆうびんきょく':'モモゆうびんきょく、あたらしい おてがみ '+badge.textContent);
+    }
+    update();
+    new MutationObserver(update).observe(badge,{attributes:true,attributeFilter:['hidden'],childList:true});
+  }catch(e){console.warn('Momo post decoration:',e);}
+})();
+</script>
+</body></html>
