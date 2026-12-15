@@ -227,6 +227,20 @@ try{
   #pet-home .home-map[data-four-places=true]{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(2px,1vw,8px)}
   #pet-home .home-map[data-four-places=true] .place{min-width:0;min-height:83px;padding:4px 0;font-size:clamp(10px,3.05vw,15px);white-space:nowrap}
   #pet-home .home-map[data-four-places=true] .place-icon{width:min(100%,72px);height:clamp(43px,14vw,61px);transform:none}
+  /* Keep the four illustrations in a fixed-height row, with captions below. */
+  #pet-home .home-map[data-four-places=true] .place{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+  #pet-home .home-map[data-four-places=true] .place-icon{flex:none;margin:0 auto}
+  #pet-home .home-map[data-four-places=true] .place>span:not(.place-icon){display:block;line-height:1.3;position:relative}
+  #pet-home .home-map[data-four-places=true] .place-work .office-place-icon{width:min(100%,64px);height:clamp(43px,14vw,61px);overflow:hidden}
+  #pet-home .home-map[data-four-places=true] .office-place-icon img{display:block;width:100%;height:100%;max-width:100%;max-height:52px;min-width:0;min-height:0;aspect-ratio:auto;padding:0;object-fit:contain;object-position:center bottom;box-sizing:border-box}
+  /* Discreet, but still tappable, backup-code entry. The original details and
+     copy/restore controls are left intact. */
+  #pet-home .record{opacity:1;margin:0;padding:0;border:0;background:none;box-shadow:none}
+  #pet-home .record>summary{width:max-content;max-width:100%;min-width:88px;min-height:44px;margin:0 0 0 auto;padding:12px 4px 0;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;list-style:none;border:0;background:none;box-shadow:none;color:#806d60;font-size:10px;font-weight:400;line-height:1.4;cursor:pointer;text-align:right}
+  #pet-home .record>summary::-webkit-details-marker{display:none}
+  #pet-home .record>summary::marker{content:''}
+  #pet-home .record[open]>summary{font-weight:600;color:#745444;padding-top:0}
+  #pet-home .record>summary:focus-visible{outline:2px dotted #ae8772;outline-offset:1px;border-radius:4px}
   #pet-home #treasure-chest.place-treasure{position:relative;width:100%;height:auto;aspect-ratio:auto;inset:auto;min-height:83px;background:none;border:0;color:#593f33;filter:none;box-shadow:none;text-align:center;overflow:visible}
   #pet-home #treasure-chest.place-treasure .place-icon{position:relative;filter:drop-shadow(0 3px 1px #8a614b23);background:transparent;border:0;box-shadow:none;width:min(100%,72px)}
   #pet-home #treasure-chest.place-treasure img{object-fit:contain;object-position:center}
