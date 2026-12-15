@@ -929,14 +929,21 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
         <section class="gift-shelf" id="gift-shelf" hidden aria-labelledby="gift-title"><h2 id="gift-title">見つけた たからもの</h2><ul id="gift-list"></ul></section>
         <span id="balance" hidden></span><p id="pet-message" hidden></p>
         <details class="record">
-          <summary>きろくコード</summary>
-          <p>ブラウザで きろくが きえるときは コードを メモしてね。</p>
-          <label for="save-code">いまの コード</label>
-          <div class="record-copy-row"><input type="text" id="save-code" readonly aria-label="いまの きろくコード"><button id="copy-code" type="button" aria-label="きろくコードを コピーする">コピー</button></div>
-          <label>もどす コード <input type="text" id="load-code" maxlength="5000" autocomplete="off" spellcheck="false"></label>
-          <button type="button" id="restore">この コードの きろくに もどす</button>
-          <span id="record-message" role="status"></span>
+          <summary id="open-record-dialog" aria-haspopup="dialog">きろくコード</summary>
         </details>
+        <dialog id="record-dialog" aria-labelledby="record-title">
+          <div class="record-dialog-head"><h2 id="record-title">きろくコード</h2><button type="button" id="close-record-dialog" autofocus>とじる ×</button></div>
+          <label for="load-code">もどす コード</label>
+          <textarea id="load-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="M2-..."></textarea>
+          <button type="button" id="paste-record-code">コードを はりつける</button>
+          <button type="button" id="restore">この コードの きろくに もどす</button>
+          <p id="record-message" role="status" aria-live="polite" hidden></p>
+          <div class="record-backup">
+            <label for="save-code">いまの コード</label>
+            <div class="record-copy-row"><input type="text" id="save-code" readonly aria-label="いまの きろくコード"><button id="copy-code" type="button" aria-label="きろくコードを コピーする">コピー</button></div>
+            <p>べつの スマホや タブレットで つかうときは、この コードを メモしてね。</p>
+          </div>
+        </dialog>
       </div>
     </section>
     <section class="card" id="shop" hidden>
@@ -2328,8 +2335,14 @@ function makeRecordCode(data) {
   }
   return "M2-" + fields.join("-");
 }
+function normalizeRecordInput(value) {
+  const plain = String(value ?? "").replace(/[\s\u200B-\u200D\u2060\uFEFF]/g,"");
+  const normalized = plain.normalize("NFKC").replace(/[\u2010-\u2015\u2212\uFF0D]/g,"-");
+  // M2 uses ASCII; legacy base64 is case sensitive and is not otherwise modified.
+  return /^m2-/i.test(normalized) ? "M2-"+normalized.slice(3) : plain;
+}
 function readRecordCode(value) {
-  const code = value.trim();
+  const code = normalizeRecordInput(value);
   if (!code.startsWith("M2-")) return JSON.parse(decodeURIComponent(atob(code)));
   const fields = code.slice(3).split("-");
   if (![14,15,19,20,21,22,23,25,28,29,30,31,32,34,35,36,37,38].includes(fields.length)) throw Error("bad record");
@@ -2947,21 +2960,72 @@ function useHat(hat) {
 for (const button of document.querySelectorAll("[data-hat]")) {
   button.addEventListener("click",() => useHat(button.dataset.hat));
 }
+function recordFeedback(text,kind="info") {
+  const message = $("record-message");
+  message.hidden = !text;
+  message.dataset.kind = kind;
+  message.textContent = text;
+}
+$("open-record-dialog").addEventListener("click",event => {
+  event.preventDefault();
+  $("save-code").value = makeRecordCode(state);
+  recordFeedback("");
+  const dialog = $("record-dialog");
+  if (!dialog.open) dialog.showModal();
+});
+$("close-record-dialog").addEventListener("click",() => $("record-dialog").close());
+$("load-code").addEventListener("input",() => recordFeedback(""));
+$("paste-record-code").addEventListener("click",async () => {
+  try {
+    if (!navigator.clipboard?.readText) throw Error();
+    const value=await navigator.clipboard.readText();
+    if (!value.trim()) throw Error();
+    $("load-code").value=value;
+    recordFeedback("コードを はりつけたよ。");
+    $("load-code").blur();
+  } catch {
+    recordFeedback("コードの らんを ながおしして『貼り付け』を えらんでね。");
+    $("load-code").focus();
+  }
+});
 $("restore").addEventListener("click",() => {
   const code = $("load-code");
+  code.blur();
+  if (!normalizeRecordInput(code.value)) {
+    recordFeedback("もどす コードを はりつけてね。","error");
+    return;
+  }
+  let restored;
   try {
     const data = readRecordCode(code.value);
     if (!valid(data)) throw Error();
-    pendingGift = undefined;
-    $("gift-pop").hidden = true;
-    state = migrateState(data);
-    save();
-    code.value = "";
-    $("record-message").textContent = "きろくを もどしたよ。";
-    $("pet-message").textContent = "";
+    restored = migrateState(data);
+    if (!valid(restored)) throw Error();
   } catch {
-    $("record-message").textContent = "コードを たしかめてね。";
+    recordFeedback("コードを さいごまで コピーしたか たしかめてね。きろくは まだ かわっていないよ。","error");
+    return;
   }
+  try {
+    // Save a recovery copy first. Never change the active state on a storage failure.
+    localStorage.setItem(storeKey+"-restore-backup-v1",JSON.stringify(state));
+    localStorage.setItem(storeKey,JSON.stringify(restored));
+  } catch {
+    recordFeedback("この ブラウザに きろくを ほぞんできなかったよ。いまの きろくは そのままだよ。","error");
+    return;
+  }
+  state = restored;
+  pendingGift = undefined;
+  $("gift-pop").hidden = true;
+  code.value = "";
+  $("pet-message").textContent = "";
+  try {
+    render();
+    recordFeedback("きろくを もどしたよ！ "+coins(state)+" コイン","success");
+  } catch (error) {
+    console.warn("Restored record saved; refresh to render the new state",error);
+    recordFeedback("きろくは ほぞんできたよ。アプリを ひらきなおしてね。","success");
+  }
+  $("record-message").scrollIntoView({block:"nearest"});
 });
 $("save-code").addEventListener("focus",event => event.target.select());
 // Prefer the modern clipboard; retain a file:// / older Safari fallback.
@@ -2987,10 +3051,10 @@ async function copyRecordCode() {
   }
   if (!copied) copied = legacyCopyRecord(input);
   if (copied) {
-    message.textContent = "コードを コピーしたよ！";
+    recordFeedback("コードを コピーしたよ！","success");
   } else {
     selectRecordForCopy(input);
-    message.textContent = "コピーできなかったよ。えらんだ コードを コピーしてね。";
+    recordFeedback("コピーできなかったよ。えらんだ コードを コピーしてね。","error");
   }
 }
 $("copy-code").addEventListener("click",copyRecordCode);
