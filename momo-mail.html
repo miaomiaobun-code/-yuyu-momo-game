@@ -23,6 +23,56 @@ header{display:flex;align-items:center;min-height:104px;gap:6px;position:relativ
 @media(max-height:550px){main{gap:5px;padding:6px 9px}header{min-height:65px}#mail-cat{height:65px;width:65px}h1{font-size:21px;margin-bottom:3px}#subtitle{font-size:11px}#status{font-size:10px}#history{min-height:56px;padding:12px 10px}#account{min-height:18px}#logout{min-height:22px;padding:4px}#text{min-height:34px}#composer{gap:7px}.paw-button{transform:scale(.82);transform-origin:bottom center}#send{gap:3px;width:70px;font-size:11px}}
 @media(max-width:325px){.quick{gap:3px}.quick button{width:27px}#send{width:68px}.paw-button{transform:scale(.9);transform-origin:bottom center}}
 @media(prefers-reduced-motion:reduce){.fresh-arrival,#send.sent:after{animation:none}}
+
+/* Fill the available iframe viewport on tablets; keep the original stationery. */
+html,body{height:100%;min-height:0;overflow:hidden}
+main{height:100%;height:100dvh;min-height:0}
+#history{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#login{min-height:0;overflow-y:auto}
+@media(min-width:600px){
+  main{width:100%;max-width:1200px;padding:14px clamp(16px,3vw,30px) max(10px,env(safe-area-inset-bottom));gap:12px}
+  header{min-height:116px;padding:0 10px;gap:12px}
+  h1{font-size:34px;letter-spacing:-.025em;margin-bottom:9px}
+  #subtitle{font-size:16px}
+  #mail-cat{width:130px;height:122px}
+  #status{font-size:13px;padding:2px 8px;min-height:21px}
+  #history{flex:1;min-height:0;border-width:6px;border-radius:25px;padding:18px 17px 14px;gap:18px}
+  .message{max-width:84%;gap:10px}
+  .avatar{width:43px;height:43px;border-radius:14px;font-size:13px}
+  .name,.date,.new-divider{font-size:13px}
+  .bubble{font-size:clamp(18px,2.5vw,21px);line-height:1.65;padding:13px 17px;border-radius:19px 19px 19px 5px}
+  .mine .bubble{border-radius:19px 19px 5px 19px}
+  .empty{font-size:16px}
+  #composer{gap:15px;padding:3px 2px 7px}
+  .write{padding:12px 14px 9px;gap:8px;border-radius:21px}
+  #text{font-size:20px;min-height:82px;max-height:160px;line-height:1.55}
+  .quick{gap:9px}.quick button{font-size:23px;width:44px;height:42px;border-radius:12px;flex-shrink:0}#count{font-size:12px}
+  #send{width:96px;font-size:15px;gap:8px;padding-bottom:4px}
+  #account{font-size:12px;min-height:29px}
+  #logout{min-height:30px;font-size:12px;padding:7px 10px}
+  #login{padding:20px;gap:14px;max-width:650px;width:100%;align-self:center}
+  #login label,#login p{font-size:16px}
+  #login input{font-size:18px;min-height:48px}
+  #login-button,#refresh,#standalone button{min-height:46px}
+}
+@media(min-width:600px) and (max-height:600px){
+  main{padding:5px 13px 5px;gap:5px}
+  header{min-height:54px;gap:8px;padding:0 5px}
+  h1{font-size:23px;margin-bottom:3px}#subtitle{font-size:12px}
+  #mail-cat{width:60px;height:60px}
+  #status{font-size:11px;min-height:15px;padding:0 5px}
+  #history{min-height:0;border-width:4px;border-radius:18px;padding:8px 10px;gap:9px}
+  .bubble{font-size:18px;padding:8px 12px}
+  .avatar{width:34px;height:34px;font-size:11px}
+  #composer{gap:8px;padding:2px 0 3px}
+  .write{padding:6px 10px 5px;gap:4px}
+  #text{min-height:38px;max-height:85px;font-size:18px}
+  .quick{gap:6px}.quick button{width:38px;height:36px;font-size:20px}
+  #send{width:78px;gap:4px;font-size:12px}
+  .paw-button{transform:scale(.86);transform-origin:bottom center}
+  #account{min-height:17px;font-size:10px}#logout{min-height:21px;padding:4px;font-size:10px}
+}
+
 </style></head><body><main>
 <header><div class="head-copy"><h1>もものポスト</h1><p id="subtitle">ゆゆと ママの おてがみ</p></div><img id="mail-cat" alt="モモ" width="100" height="108"></header>
 <div id="standalone" hidden><button data-role="child">ゆゆ</button><button data-role="mother">ママ</button></div>
@@ -163,6 +213,12 @@ $('composer').onsubmit=async e=>{
 };
 function syncComposer(){$('count').textContent=$('text').value.length+'/500';controls();}
 $('text').addEventListener('input',syncComposer);
+if(typeof ResizeObserver==='function'){
+  const history=$('history');
+  let pinned=true;
+  history.addEventListener('scroll',()=>{pinned=history.scrollHeight-history.scrollTop-history.clientHeight<48;},{passive:true});
+  new ResizeObserver(()=>{if(pinned&&!history.hidden)history.scrollTop=history.scrollHeight;}).observe(history);
+}
 document.querySelectorAll('.quick button').forEach(b=>b.onclick=()=>{const t=$('text');t.value=(t.value+b.textContent).slice(0,500);syncComposer();});
 window.addEventListener('message',e=>{
   if(e.source===parent&&e.origin===location.origin&&e.data?.type==='momo-mail-visible'){
@@ -249,6 +305,21 @@ try{
   #pet-home #treasure-chest #chest-magic{position:absolute;inset:0;pointer-events:none}
   #momo-mail-dialog{border:1.5px solid #d9b69b;border-radius:23px;background:#fff9ef;padding:6px;box-shadow:0 6px 20px #61413240;gap:2px!important}
   #momo-mail-close{background:transparent;border:0;min-height:32px;padding:3px 9px;color:#a4826d;font-size:12px;box-shadow:none}
+  /* Portrait tablet: use the complete visible screen rather than the phone dialog. */
+  @media (min-width:600px) and (orientation:portrait){
+    #momo-mail-dialog[open]{
+      box-sizing:border-box;position:fixed;inset:auto 0 auto 0;
+      top:var(--momo-mail-visible-top,0px);left:0;right:0;
+      width:100%;max-width:none;
+      height:100vh;height:100dvh;height:var(--momo-mail-visible-height,100dvh);max-height:none;
+      margin:0;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
+      border:0;border-radius:0;box-shadow:none;overflow:hidden;gap:0!important;background:#fff9ef
+    }
+    #momo-mail-dialog[open] iframe{flex:1;min-height:0;display:block;width:100%;border-radius:0}
+    #momo-mail-close{min-height:44px;padding:7px 18px;font-size:15px;align-self:flex-end;flex:none}
+    #momo-mail-dialog[data-mail-keyboard=true] #momo-mail-close{min-height:34px;padding:3px 14px;font-size:13px}
+  }
+
   `;
   doc.head.appendChild(style);
   // Move the actual original button so all existing event handlers, collection, gifts, and save data survive.
@@ -279,14 +350,43 @@ try{
     post.setAttribute('aria-label',unread?'もものポスト、あたらしい おてがみ '+badge.textContent:'もものポスト');
   }
   update();new MutationObserver(update).observe(badge,{attributes:true,attributeFilter:['hidden'],childList:true,characterData:true,subtree:true});
-  if(dialog&&parent.visualViewport){
+  if(dialog){
     const viewport=parent.visualViewport;
-    const resize=()=>{if(!dialog.open)return;const keyboard=viewport.height<parent.innerHeight-110;
-      if(keyboard){dialog.style.height=Math.max(220,viewport.height-12)+'px';dialog.style.maxHeight='none';dialog.style.top=viewport.offsetTop+'px';dialog.style.bottom='auto';dialog.style.margin='6px auto';}
-      else{dialog.style.removeProperty('height');dialog.style.removeProperty('max-height');dialog.style.removeProperty('top');dialog.style.removeProperty('bottom');dialog.style.removeProperty('margin');}
+    const portraitTablet=parent.matchMedia('(min-width:600px) and (orientation:portrait)');
+    const legacyProps=['height','max-height','top','bottom','margin'];
+    const clearInline=()=>{for(const prop of legacyProps)dialog.style.removeProperty(prop);};
+    const clearViewport=()=>{
+      clearInline();
+      dialog.style.removeProperty('--momo-mail-visible-height');
+      dialog.style.removeProperty('--momo-mail-visible-top');
+      delete dialog.dataset.mailKeyboard;
     };
-    viewport.addEventListener('resize',resize);viewport.addEventListener('scroll',resize);
-    dialog.addEventListener('close',()=>{for(const p of ['height','max-height','top','bottom','margin'])dialog.style.removeProperty(p);});
+    const resize=()=>{
+      if(!dialog.open){clearViewport();return;}
+      const height=Math.max(1,viewport?.height??parent.innerHeight);
+      const top=Math.max(0,viewport?.offsetTop??0);
+      const keyboard=height<parent.innerHeight-110;
+      dialog.dataset.mailKeyboard=String(keyboard);
+      if(portraitTablet.matches){
+        // Use the visual viewport even while the system keyboard is open.
+        clearInline();
+        dialog.style.setProperty('--momo-mail-visible-height',height+'px');
+        dialog.style.setProperty('--momo-mail-visible-top',top+'px');
+      }else if(keyboard){
+        // Retain the compact phone presentation, adapting its height to typing.
+        dialog.style.removeProperty('--momo-mail-visible-height');
+        dialog.style.removeProperty('--momo-mail-visible-top');
+        dialog.style.height=Math.max(1,height-12)+'px';
+        dialog.style.maxHeight='none';dialog.style.top=top+'px';
+        dialog.style.bottom='auto';dialog.style.margin='6px auto';
+      }else clearViewport();
+    };
+    viewport?.addEventListener('resize',resize);viewport?.addEventListener('scroll',resize);
+    parent.addEventListener('resize',resize);
+    portraitTablet.addEventListener?.('change',resize);
+    new MutationObserver(resize).observe(dialog,{attributes:true,attributeFilter:['open']});
+    dialog.addEventListener('close',clearViewport);
+    resize();
   }
  }catch(e){console.warn('Momo post decoration:',e);}
 })();
