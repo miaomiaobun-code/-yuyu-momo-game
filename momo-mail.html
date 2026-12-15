@@ -73,8 +73,33 @@ main{height:100%;height:100dvh;min-height:0}
   #account{min-height:17px;font-size:10px}#logout{min-height:21px;padding:4px;font-size:10px}
 }
 
+
+/* Android tablets can show floating keyboards without resizing the viewport.
+   The focused writing state keeps the composer near the top in that case. */
+#read-mode{display:none;flex:none;border:1px solid #dbc5ad;border-radius:12px;background:#fff6e8;color:#8d6d54;font-weight:700;font-size:13px;min-height:38px;padding:6px 12px;white-space:nowrap}
+main[data-android-writing=true]{gap:5px;padding:5px 12px 5px}
+main[data-android-writing=true] header{min-height:44px;gap:8px;padding:0 5px;order:0}
+main[data-android-writing=true] h1{font-size:23px;margin:0 0 2px;line-height:1.17}
+main[data-android-writing=true] #subtitle{font-size:12px;line-height:1.2}
+main[data-android-writing=true] #mail-cat{width:54px;height:54px;align-self:center}
+main[data-android-writing=true] #read-mode{display:block}
+main[data-android-writing=true] #status{font-size:11px;min-height:14px;line-height:1.2;padding:0 5px;order:1}
+main[data-android-writing=true] #composer{gap:9px;padding:2px 0 5px;order:3}
+main[data-android-writing=true] .write{padding:7px 10px 6px;gap:5px}
+main[data-android-writing=true] #text{font-size:19px;min-height:48px;max-height:90px;line-height:1.45}
+main[data-android-writing=true] .quick{gap:6px}
+main[data-android-writing=true] .quick button{width:38px;height:34px;font-size:19px}
+main[data-android-writing=true] #count{font-size:11px}
+main[data-android-writing=true] #send{width:80px;gap:5px;font-size:12px;padding-bottom:4px}
+main[data-android-writing=true] .paw-button{transform:scale(.86);transform-origin:bottom center}
+main[data-android-writing=true] #history{order:2;flex:1;min-height:0;padding:7px 10px;gap:9px;border-width:4px;border-radius:18px}
+main[data-android-writing=true] #account{display:none}
+main[data-android-writing=true][data-keyboard-mode=overlay]{height:var(--momo-writing-safe-height,44dvh);max-height:100%;margin-top:0}
+main[data-android-writing=true][data-keyboard-mode=overlay] #composer{order:2}
+main[data-android-writing=true][data-keyboard-mode=overlay] #history{order:3}
+
 </style></head><body><main>
-<header><div class="head-copy"><h1>もものポスト</h1><p id="subtitle">ゆゆと ママの おてがみ</p></div><img id="mail-cat" alt="モモ" width="100" height="108"></header>
+<header><div class="head-copy"><h1>もものポスト</h1><p id="subtitle">ゆゆと ママの おてがみ</p></div><button id="read-mode" type="button" aria-label="キーボードを とじて おてがみを よむ">よむ ↗</button><img id="mail-cat" alt="モモ" width="100" height="108"></header>
 <div id="standalone" hidden><button data-role="child">ゆゆ</button><button data-role="mother">ママ</button></div>
 <div id="status" role="status">よみこみ中…</div><button id="refresh" type="button" hidden>もういちど つなぐ</button>
 <form id="login" hidden><p>ママと いっしょに ログインしてね。</p><label>メールアドレス<input id="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></label><label>パスワード<input id="password" type="password" autocomplete="current-password" required></label><button id="login-button">ログイン</button></form>
@@ -732,4 +757,90 @@ if(dialog&&frame&&badge&&typeof nav.setAppBadge==="function"&&"Notification" in 
 }catch(e){console.warn("Momo family enhancement:",e);}
 })();
 </script>
+
+<script>
+(()=>{
+  const android=/Android/i.test(navigator.userAgent)||navigator.userAgentData?.platform==="Android";
+  if(!android)return;
+  const main=document.querySelector("main"),input=document.getElementById("text");
+  const composer=document.getElementById("composer"),history=document.getElementById("history");
+  const read=document.getElementById("read-mode");
+  let host=window;
+  try{if(parent!==window&&parent.document)host=parent;}catch{}
+  const viewport=host.visualViewport;
+  const isTablet=()=>window.innerWidth>=600||Math.min(screen.width,screen.height)>=600;
+  const height=()=>Math.max(1,viewport?.height??host.innerHeight);
+  let writing=false,baseline=height(),seenResize=false,leaveTimer=null;
+  // Saving/restoring a draft is not necessary: the same textarea remains in
+  // the DOM throughout, so typing, composition and selection stay intact.
+  function scrollIfNearTail(){
+    const near=history.scrollHeight-history.scrollTop-history.clientHeight<55;
+    if(near)requestAnimationFrame(()=>{if(!history.hidden)history.scrollTop=history.scrollHeight;});
+  }
+  function leave(){
+    writing=false;seenResize=false;clearTimeout(leaveTimer);
+    delete main.dataset.androidWriting;delete main.dataset.keyboardMode;
+    main.style.removeProperty("--momo-writing-safe-height");
+    if(document.activeElement===input)input.blur();
+    baseline=height();
+    scrollIfNearTail();
+  }
+  function adjust(){
+    const h=height();
+    if(!writing){baseline=h;return;}
+    if(!isTablet()||composer.hidden){leave();return;}
+    const shrunken=baseline-h>90 || host.innerHeight-h>90;
+    if(shrunken){
+      seenResize=true;
+      main.dataset.keyboardMode="resized";
+      main.style.removeProperty("--momo-writing-safe-height");
+    }else if(seenResize&&h>=baseline-45){
+      // The system keyboard was dismissed. Resume the full reading view.
+      leave();return;
+    }else{
+      // Some floating/third-party Android keyboards report neither a size
+      // nor a viewport change. Position the composer high before they appear.
+      main.dataset.keyboardMode="overlay";
+      main.style.setProperty("--momo-writing-safe-height",Math.floor(Math.min(h,baseline)*.44)+"px");
+    }
+    scrollIfNearTail();
+  }
+  function enter(){
+    if(!isTablet()||composer.hidden)return;
+    clearTimeout(leaveTimer);
+    if(!writing){
+      baseline=Math.max(baseline,height(),host.innerHeight);
+      writing=true;seenResize=false;
+    }
+    main.dataset.androidWriting="true";
+    adjust();
+  }
+  input.addEventListener("pointerdown",()=>{if(!writing)baseline=Math.max(height(),host.innerHeight);});
+  input.addEventListener("focus",enter);
+  input.addEventListener("blur",()=>{
+    clearTimeout(leaveTimer);
+    leaveTimer=setTimeout(()=>{
+      // Tapping emoji or send must not move the buttons underneath the finger.
+      if(!writing||document.activeElement===input||composer.contains(document.activeElement))return;
+      leave();
+    },300);
+  });
+  for(const button of composer.querySelectorAll(".quick button,#send")){
+    button.addEventListener("pointerdown",e=>{if(writing&&document.activeElement===input)e.preventDefault();});
+  }
+  read.addEventListener("click",leave);
+  // Tapping the message history or close button is an explicit return to reading.
+  history.addEventListener("pointerdown",()=>{if(writing)leave();});
+  viewport?.addEventListener("resize",adjust);
+  host.addEventListener("resize",adjust);
+  window.addEventListener("message",e=>{
+    if(e.source===parent&&e.origin===location.origin&&e.data?.type==="momo-mail-visible"){
+      if(!e.data.visible)leave();
+      else if(!writing)baseline=height();
+    }
+  });
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&writing)leave();});
+})();
+</script>
+
 </body></html>
