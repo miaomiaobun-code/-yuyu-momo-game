@@ -932,7 +932,7 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
           <summary id="open-record-dialog" aria-haspopup="dialog">きろくコード</summary>
         </details>
         <dialog id="record-dialog" aria-labelledby="record-title">
-          <div class="record-dialog-head"><h2 id="record-title">きろくコード <small>v2</small></h2><button type="button" id="close-record-dialog" autofocus>とじる ×</button></div>
+          <div class="record-dialog-head"><h2 id="record-title">きろくコード <small>v3</small></h2><button type="button" id="close-record-dialog" autofocus>とじる ×</button></div>
           <label for="load-code">もどす コード</label>
           <textarea id="load-code" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="M2-..."></textarea>
           <div class="record-paste-row">
@@ -2144,7 +2144,7 @@ function valid(data) {
       filled < 0 || filled > giftsPerSurprise) return false;
   const inventory = data?.inventory ?? {};
   const used = data?.used ?? {};
-  const itemDataOkay = [inventory,used].every(group => group && typeof group === "object" && !Array.isArray(group) && Object.entries(group).every(([id,n]) => Object.hasOwn(goods,id) && Number.isInteger(n) && n >= 0 && n <= 999));
+  const itemDataOkay = [inventory,used].every(group => group && typeof group === "object" && !Array.isArray(group) && Object.entries(group).every(([id,n]) => Object.prototype.hasOwnProperty.call(goods,id) && Number.isInteger(n) && n >= 0 && n <= 999));
   const consumableOkay = Object.keys(goods).filter(isConsumable).every(id => (used[id] ?? 0) <= (inventory[id] ?? 0));
   const credit = marketCredit(data);
   if (!Number.isInteger(credit) || credit < 0 || credit > maxMarketCredit(data)) return false;
@@ -2156,7 +2156,7 @@ function valid(data) {
   return itemDataOkay && consumableOkay && permanentOkay && legacyOkay && [data.kanji,data.fruit,data.fed].every(n => Number.isInteger(n) && n >= 0 && n <= 999999) &&
     [data.bonusRounds ?? 0,data.raisedPayRounds ?? 0].every(n => Number.isInteger(n) && n >= 0 && n <= data.kanji) &&
     Array.isArray(data.unlocked) && new Set(data.unlocked).size === data.unlocked.length &&
-    data.unlocked.includes("pink") && data.unlocked.every(hat => Object.hasOwn(hats,hat)) &&
+    data.unlocked.includes("pink") && data.unlocked.every(hat => Object.prototype.hasOwnProperty.call(hats,hat)) &&
     data.unlocked.includes(data.look) && Array.isArray(data.review) && data.review.length <= 200 &&
     data.review.every(x => typeof x === "string" && /^[一-龯][01]:(read|write|sentence)$/.test(x)) &&
     Number.isInteger(data.delivered ?? 0) && Number.isInteger(data.opened ?? 0) &&
@@ -2310,7 +2310,7 @@ function makeRecordCode(data) {
     encodeRecordReviews(data.review),encodeRecordItems(data.inventory),encodeRecordItems(data.used),to36(data.bonusRounds ?? 0),
     to36(data.legacyCare.toilet * 1000 + data.legacyCare.litter),
     to36(data.litterCare.sand + (litterCapacity + 1) * litterStages.indexOf(data.litterCare.stage)),
-    to36(Number(data.litterCare.day.replaceAll("-",""))),to36(Number(data.litterCare.emergencyDay.replaceAll("-",""))),
+    to36(Number(data.litterCare.day.replace(/-/g,""))),to36(Number(data.litterCare.emergencyDay.replace(/-/g,""))),
     to36(data.extraCoinCredit ?? 0),to36(data.raisedPayRounds ?? 0),to36(legacyGiftCount(data)),to36(oldGiftOrderCount(data)),
     to36(marketCredit(data)),to36(recordGoods.indexOf(data.roomToy) + 1),
     to36(data.startingCoins ?? 0),
@@ -2322,7 +2322,7 @@ function makeRecordCode(data) {
   }
   if (fields.length === 35) {
     const daily=data.officeDaily;
-    const day=daily?.day && /^\d{4}-\d{2}-\d{2}$/.test(daily.day) ? Number(daily.day.replaceAll("-","")) : 0;
+    const day=daily?.day && /^\d{4}-\d{2}-\d{2}$/.test(daily.day) ? Number(daily.day.replace(/-/g,"")) : 0;
     const bits=officeModes.reduce((n,mode,i)=>n | (daily?.completed?.includes(mode) ? 1<<i : 0),0);
     fields.push([to36(data.miniPlays ?? 0),to36(day),to36(bits)].join("."));
   }
@@ -2992,6 +2992,13 @@ function parseRestoreRecord(value){
   if(!valid(restored))throw Error("invalid migrated record");
   return restored;
 }
+function recordDiagnostic(value,error) {
+  const code=normalizeRecordInput(value);
+  const fields=code.startsWith("M2-")?code.slice(3).split("-").length:0;
+  let detail=String(error?.message||"invalid record").slice(0,100);
+  if(fields && ![14,15,19,20,21,22,23,25,28,29,30,31,32,34,35,36,37,38].includes(fields))detail="コードの 項目が たりないか おおい";
+  return "\n"+code.length+" 文字"+(fields?" / "+fields+" 項目":"")+"\n"+detail;
+}
 function inspectRestoreCode(){
   const code=$("load-code");
   const normalized=normalizeRecordInput(code.value);
@@ -3000,8 +3007,8 @@ function inspectRestoreCode(){
     const restored=parseRestoreRecord(normalized);
     recordFeedback("✓ コードを かくにんしたよ！\nもどす きろく： "+coins(restored)+" コイン\n下の ボタンを おしてね。","ready");
     return true;
-  }catch{
-    recordFeedback("コードを かくにんしてね。("+normalized.length+" 文字)\nまだ きろくは かわっていないよ。","error");
+  }catch(error){
+    recordFeedback("コードを かくにんしてね。まだ きろくは かわっていないよ。"+recordDiagnostic(normalized,error),"error");
     return false;
   }
 }
@@ -3050,8 +3057,8 @@ function restoreRecord(){
     }
     let restored;
     try{restored=parseRestoreRecord(code.value);}
-    catch{
-      recordFeedback("コードを さいごまで コピーしたか たしかめてね。きろくは まだ かわっていないよ。","error");return;
+    catch(error){
+      recordFeedback("コードを さいごまで コピーしたか たしかめてね。きろくは まだ かわっていないよ。"+recordDiagnostic(code.value,error),"error");return;
     }
     let oldStored,changed=false;
     try{
