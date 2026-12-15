@@ -932,12 +932,15 @@ button[aria-disabled=true]{cursor:default;opacity:.68}
           <summary id="open-record-dialog" aria-haspopup="dialog">きろくコード</summary>
         </details>
         <dialog id="record-dialog" aria-labelledby="record-title">
-          <div class="record-dialog-head"><h2 id="record-title">きろくコード</h2><button type="button" id="close-record-dialog" autofocus>とじる ×</button></div>
+          <div class="record-dialog-head"><h2 id="record-title">きろくコード <small>v2</small></h2><button type="button" id="close-record-dialog" autofocus>とじる ×</button></div>
           <label for="load-code">もどす コード</label>
-          <textarea id="load-code" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="M2-..."></textarea>
-          <button type="button" id="paste-record-code">コードを はりつける</button>
-          <button type="button" id="restore">この コードの きろくに もどす</button>
+          <textarea id="load-code" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="M2-..."></textarea>
+          <div class="record-paste-row">
+            <button type="button" id="paste-record-code">はりつける</button>
+            <button type="button" id="record-done">入力 おわり</button>
+          </div>
           <p id="record-message" role="status" aria-live="polite" hidden></p>
+          <button type="button" id="restore">この コードの きろくに もどす</button>
           <div class="record-backup">
             <label for="save-code">いまの コード</label>
             <div class="record-copy-row"><input type="text" id="save-code" readonly aria-label="いまの きろくコード"><button id="copy-code" type="button" aria-label="きろくコードを コピーする">コピー</button></div>
@@ -2336,10 +2339,10 @@ function makeRecordCode(data) {
   return "M2-" + fields.join("-");
 }
 function normalizeRecordInput(value) {
-  const plain = String(value ?? "").replace(/[\s\u200B-\u200D\u2060\uFEFF]/g,"");
+  const plain = String(value ?? "").replace(/[\s\u00AD\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g,"");
   const normalized = plain.normalize("NFKC").replace(/[\u2010-\u2015\u2212\uFF0D]/g,"-");
   // M2 uses ASCII; legacy base64 is case sensitive and is not otherwise modified.
-  return /^m2-/i.test(normalized) ? "M2-"+normalized.slice(3) : plain;
+  return /^m2-/i.test(normalized) ? "M2-"+normalized.slice(3).toLowerCase() : plain;
 }
 function readRecordCode(value) {
   const code = normalizeRecordInput(value);
@@ -2963,71 +2966,147 @@ for (const button of document.querySelectorAll("[data-hat]")) {
   button.addEventListener("click",() => useHat(button.dataset.hat));
 }
 function recordFeedback(text,kind="info") {
-  const message = $("record-message");
-  message.hidden = !text;
-  message.dataset.kind = kind;
-  message.textContent = text;
+  const message=$("record-message");
+  message.hidden=!text;message.dataset.kind=kind;message.textContent=text;
 }
-$("open-record-dialog").addEventListener("click",event => {
+function sizeRecordDialog() {
+  if(typeof window==="undefined")return;
+  const dialog=$("record-dialog");
+  const v=window.visualViewport,h=v?.height||window.innerHeight,w=v?.width||window.innerWidth;
+  if(!h||!w)return;
+  dialog.style.setProperty("--record-top",((v?.offsetTop||0)+8)+"px");
+  dialog.style.setProperty("--record-center",((v?.offsetLeft||0)+w/2)+"px");
+  dialog.style.setProperty("--record-width",Math.max(180,w-16)+"px");
+  dialog.style.setProperty("--record-height",Math.max(100,h-16)+"px");
+  dialog.dataset.keyboard=window.innerHeight-h>110?"open":"closed";
+}
+if(typeof window!=="undefined"){
+  window.visualViewport?.addEventListener("resize",sizeRecordDialog);
+  window.visualViewport?.addEventListener("scroll",sizeRecordDialog);
+  window.addEventListener("resize",sizeRecordDialog);
+}
+function parseRestoreRecord(value){
+  const data=readRecordCode(value);
+  if(!valid(data))throw Error("invalid record");
+  const restored=migrateState(data);
+  if(!valid(restored))throw Error("invalid migrated record");
+  return restored;
+}
+function inspectRestoreCode(){
+  const code=$("load-code");
+  const normalized=normalizeRecordInput(code.value);
+  if(!normalized){recordFeedback("");return false;}
+  try{
+    const restored=parseRestoreRecord(normalized);
+    recordFeedback("✓ コードを かくにんしたよ！\nもどす きろく： "+coins(restored)+" コイン\n下の ボタンを おしてね。","ready");
+    return true;
+  }catch{
+    recordFeedback("コードを かくにんしてね。("+normalized.length+" 文字)\nまだ きろくは かわっていないよ。","error");
+    return false;
+  }
+}
+let restoreTap=null,restoreIgnoreClickUntil=0,restoreBusy=false;
+$("open-record-dialog").addEventListener("click",event=>{
   event.preventDefault();
-  $("save-code").value = makeRecordCode(state);
-  recordFeedback("");
-  const dialog = $("record-dialog");
-  if (!dialog.open) dialog.showModal();
+  $("save-code").value=makeRecordCode(state);
+  const dialog=$("record-dialog");
+  $("close-record-dialog").textContent="とじる ×";
+  if(!dialog.open)dialog.showModal();
+  sizeRecordDialog();
+  inspectRestoreCode();
 });
-$("close-record-dialog").addEventListener("click",() => $("record-dialog").close());
-$("load-code").addEventListener("input",() => recordFeedback(""));
-$("paste-record-code").addEventListener("click",async () => {
-  try {
-    if (!navigator.clipboard?.readText) throw Error();
+$("close-record-dialog").addEventListener("click",()=>$("record-dialog").close());
+$("load-code").addEventListener("input",event=>{
+  const ready=inspectRestoreCode();
+  if(ready && event?.inputType==="insertFromPaste")$("load-code").blur();
+});
+// Some Android keyboards report the paste as insertText, not insertFromPaste.
+// The paste event runs before the textarea's native value has been updated.
+$("load-code").addEventListener("paste",()=>{
+  setTimeout(()=>{if(inspectRestoreCode())$("load-code").blur();},0);
+});
+$("record-done").addEventListener("click",()=>{
+  $("load-code").blur();inspectRestoreCode();sizeRecordDialog();
+});
+$("paste-record-code").addEventListener("click",async()=>{
+  try{
+    if(!navigator.clipboard?.readText)throw Error();
     const value=await navigator.clipboard.readText();
-    if (!value.trim()) throw Error();
+    if(!value.trim())throw Error();
     $("load-code").value=value;
-    recordFeedback("コードを はりつけたよ。");
-    $("load-code").blur();
-  } catch {
-    recordFeedback("コードの らんを ながおしして『貼り付け』を えらんでね。");
-    $("load-code").focus();
+    inspectRestoreCode();$("load-code").blur();sizeRecordDialog();
+  }catch{
+    recordFeedback("コードの らんを ながおしして『貼り付け』を えらんでね。");$("load-code").focus();
   }
 });
-$("restore").addEventListener("click",() => {
-  const code = $("load-code");
-  code.blur();
-  if (!normalizeRecordInput(code.value)) {
-    recordFeedback("もどす コードを はりつけてね。","error");
-    return;
-  }
-  let restored;
-  try {
-    const data = readRecordCode(code.value);
-    if (!valid(data)) throw Error();
-    restored = migrateState(data);
-    if (!valid(restored)) throw Error();
-  } catch {
-    recordFeedback("コードを さいごまで コピーしたか たしかめてね。きろくは まだ かわっていないよ。","error");
-    return;
-  }
-  try {
-    // Save a recovery copy first. Never change the active state on a storage failure.
-    localStorage.setItem(storeKey+"-restore-backup-v1",JSON.stringify(state));
-    localStorage.setItem(storeKey,JSON.stringify(restored));
-  } catch {
-    recordFeedback("この ブラウザに きろくを ほぞんできなかったよ。いまの きろくは そのままだよ。","error");
-    return;
-  }
-  state = restored;
-  pendingGift = undefined;
-  $("gift-pop").hidden = true;
-  code.value = "";
-  $("pet-message").textContent = "";
-  try {
-    render();
-    recordFeedback("きろくを もどしたよ！ "+coins(state)+" コイン","success");
-  } catch (error) {
-    console.warn("Restored record saved; refresh to render the new state",error);
-    recordFeedback("きろくは ほぞんできたよ。アプリを ひらきなおしてね。","success");
-  }
-  $("record-message").scrollIntoView({block:"nearest"});
+function restoreRecord(){
+  if(restoreBusy)return;
+  restoreBusy=true;
+  try{
+    const code=$("load-code");
+    code.blur();
+    if(!normalizeRecordInput(code.value)){
+      recordFeedback("もどす コードを はりつけてね。","error");return;
+    }
+    let restored;
+    try{restored=parseRestoreRecord(code.value);}
+    catch{
+      recordFeedback("コードを さいごまで コピーしたか たしかめてね。きろくは まだ かわっていないよ。","error");return;
+    }
+    let oldStored,changed=false;
+    try{
+      // Preserve the prior local save and verify the new value before announcing success.
+      oldStored=localStorage.getItem(storeKey);
+      const prior=JSON.stringify(state),written=JSON.stringify(restored);
+      localStorage.setItem(storeKey+"-restore-backup-v1",prior);
+      localStorage.setItem(storeKey,written);changed=true;
+      if(localStorage.getItem(storeKey)!==written)throw Error("storage verification failed");
+    }catch{
+      let rolledBack=true;
+      if(changed){
+        try{if(oldStored===null)localStorage.removeItem(storeKey);else localStorage.setItem(storeKey,oldStored);}
+        catch{rolledBack=false;}
+      }
+      recordFeedback(rolledBack?"この ブラウザに きろくを ほぞんできなかったよ。いまの きろくは そのままだよ。":"ほぞんを かくにんできなかったよ。アプリを ひらきなおしてね。","error");return;
+    }
+    state=restored;pendingGift=undefined;
+    $("gift-pop").hidden=true;
+    code.value="";
+    $("pet-message").textContent="";
+    try{
+      render();
+      recordFeedback("✓ きろくを もどしたよ！\n"+coins(state)+" コイン\n「とじる」を おしてね。","success");
+    }catch(error){
+      console.warn("Restored record saved; refresh to render the new state",error);
+      recordFeedback("✓ きろくは ほぞんできたよ。アプリを ひらきなおしてね。","success");
+    }
+    $("close-record-dialog").textContent="とじる ✓";
+    sizeRecordDialog();
+  }catch(error){
+    console.warn("Restore action error",error);
+    recordFeedback("エラーが おきたよ。アプリを ひらきなおして たしかめてね。","error");
+  }finally{restoreBusy=false;}
+}
+// Prevent the keyboard from stealing the first tap by moving the focused
+// textarea and button between pointerdown and click. Restore only on a real
+// completed tap; keyboard/assistive activation and ordinary click still work.
+$("restore").addEventListener("pointerdown",event=>{
+  if(event.isPrimary===false||event.button!==0)return;
+  event.preventDefault();
+  restoreTap={id:event.pointerId,x:event.clientX,y:event.clientY};
+  try{$("restore").setPointerCapture(event.pointerId);}catch{}
+});
+$("restore").addEventListener("pointercancel",()=>{restoreTap=null;});
+$("restore").addEventListener("pointerup",event=>{
+  const tap=restoreTap;restoreTap=null;
+  if(!tap||tap.id!==event.pointerId)return;
+  if(Math.hypot(event.clientX-tap.x,event.clientY-tap.y)>15)return;
+  event.preventDefault();restoreIgnoreClickUntil=Date.now()+700;
+  restoreRecord();
+});
+$("restore").addEventListener("click",event=>{
+  if(Date.now()<restoreIgnoreClickUntil)return;
+  restoreRecord();
 });
 $("save-code").addEventListener("focus",event => event.target.select());
 // Prefer the modern clipboard; retain a file:// / older Safari fallback.
@@ -3535,7 +3614,6 @@ function climbLife(place,done){
 }
 function windowLife(finish){
   autoRoom.dataset.auto='window';
-  autoMessage('おそと、なにが みえるかな？',true);
   const poses=['window-sit','window-lie','window-turn'];
   // Rotate all three views, starting from a random one.
   const first=Math.floor(Math.random()*poses.length);
@@ -3543,6 +3621,7 @@ function windowLife(finish){
   function next(){
     if(n===3){finish();return;}
     const pose=poses[(first+n++)%3];autoRoom.dataset.auto='window';lifePose(pose);
+    autoMessage(momoWindowThought(),true);
     autoAfter(5000,next);
   }
   next();
@@ -3582,7 +3661,7 @@ function keepWindowRest(){
   clearRoom(false);
   if(screen==='room'&&lifePerch==='window'&&roomCatPosition.z>2){
     delete autoRoom.dataset.auto;
-    autoMessage('おそとを ながめているよ。',true);
+    autoMessage(momoWindowThought(),true);
   }
   scheduleRoomIdle();
 }
@@ -3637,6 +3716,7 @@ function reactToGrassMove(){
 }
 
 function roomLifeAuto(kind,finish){
+  if(kind==="think"){autoRoom.dataset.auto="think";autoMessage(momoIdleThought(),true);autoAfter(4000,finish);return true;}
   if(kind==="gift"){giftLife(finish);return true;}
   if(kind==="nap"){sleepLife(finish,"すやすや…",autoRoom.dataset.night==="true"?17000:11000);return true;}
   if(kind==="down"){downLife(finish);return true;}
@@ -3694,8 +3774,77 @@ function autoPosition(x,y,w=30) {
   autoRoom.style.setProperty("--walk-facing",x>oldX?"-1":"1");
   setRoomSpawnPosition(x,y,w,2);
 }
+
+// Short, varied first-person thoughts in easy Japanese. No changes to care or save state.
+const momoLastLines=new Map();
+function momoChoose(key,lines){
+  const previous=momoLastLines.get(key);
+  const pool=lines.filter(line=>line!==previous);
+  const next=choice(pool.length?pool:lines);
+  momoLastLines.set(key,next);return next;
+}
+const momoSpeech={
+  "ゆゆ、きてくれた！":["ゆゆ、きてくれた！","あっ、ゆゆだ♡","まってたよ！","きょうも あえたね。"],
+  "にゃ〜 ♡":["ゆゆ、だいすき♡","ねえねえ、ゆゆ！","にゃ〜 ♡","いっしょに あそぼ。"],
+  "てくてく…":["てくてく…","おへやを たんけん！","つぎは あっち。"],
+  "るんるん♪":["るんるん♪","ふふん♪","いい きぶん！","おさんぽ たのしいな。"],
+  "ぴょん！":["ぴょん！","よいしょっ！"],
+  "あれ？ ゆゆの たからもの！":["あれ？ ゆゆの たからもの！","おっ、なにか あるぞ。","なんだろう？"],
+  "なにが あるのかな？":["なにが あるのかな？","じーっ…","もっと よく みたいな。"],
+  "くんくん… ちょんっ。":["くんくん… ちょんっ。","おててで さわってみよう。","なんだか おもしろい！"],
+  "くんくん…":["くんくん…","どんな においかな？","うーん、これは…"],
+  "クッションへ てくてく…":["クッションへ てくてく…","ねむく なってきたな。","ここが おきにいり。"],
+  "すやすや…":["すやすや…","いい ゆめ…","むにゃむにゃ…","しあわせ…"],
+  "ぽかぽか… きもちいいにゃ。":["ぽかぽか…","あったかいね。","いい きもち〜。"],
+  "ごろ〜ん… きもちいいにゃ。":["ごろ〜ん。しあわせ。","ゆか、きもちいいな。","おなか なでて〜。"],
+  "ごろん… ♡":["ごろん… ♡","おなか なでて〜。","うふふ♡"],
+  "ごろん… なでてにゃ。":["おなか なでて〜。","ごろん… しあわせ。","ここ、きもちいい。"],
+  "のびーっ！":["のびーっ！","ん〜、すっきり！","よいしょ、よいしょ。"],
+  "ぺろぺろ…":["ぺろぺろ…","きれいに しなくちゃ。","おてて ぴかぴか。"],
+  "ぺろっ！":["ぺろっ！","えへへ。"],
+  "ん？ なにかにゃ？":["ん？ なにかにゃ？","あれれ？","なんの おと？"],
+  "なあに？":["なあに？","ゆゆ、どうしたの？","ん？ よんだ？"],
+  "ちょこん。":["ちょこん。","ここが おきにいり。","ゆゆ、みてる？"],
+  "ねこくさ、みーつけた。":["ねこくさ、みーつけた。","おっ、ねこくさ！","はっぱ、たべようかな。"],
+  "あれ？ ねこくさが うごいた！":["あれ？ ねこくさが うごいた！","おっ、こっちに きた！","どこに いったのかな？"],
+  "くんくん… また のびるかな？":["くんくん… また のびるかな？","まだ ちいさいね。","おおきく なあれ。"],
+  "もぐもぐ…":["もぐもぐ…","おいしいな♡","むしゃむしゃ…"],
+  "おいしかったにゃ。":["おいしかったにゃ。","まんぞく、まんぞく。","ふう、ごちそうさま。"],
+  "おもちゃ、みーつけた！":["おもちゃ、みーつけた！","あっ、あそびたい！","いくぞ〜！"],
+  "ころころ… つかまえた！":["まてまて〜！","つかまえた！","ころころ… たのしい！"],
+  "しっぽ ふりふり♪":["しっぽ ふりふり♪","うれしいな♪","もっと あそぼう！"],
+  "しっぽ ふりふり！":["しっぽ ふりふり！","ゆゆ、みてみて！","うれしいな♡"],
+  "くるん。":["くるん。","ちょっと ひとやすみ。","ふう…"],
+  "モモが こっちを 見たよ。":["じーっ…","ゆゆ、なあに？","めが あったね♡"],
+  "ごろごろ… ゆゆ、ありがとう ♡":["ごろごろ… ありがとう♡","なでなで、だいすき。","もっと なでて〜♡"],
+  "ふみふみ、ふみふみ…":["ふみふみ、ふみふみ…","ふわふわだね。","いい きもち♡"],
+  "ゆゆの クッションで 一休み。":["ゆゆの クッション、だいすき。","ふかふか〜。","ここで ひとやすみ。"],
+  "くるん… お休みにゃ。":["おやすみ、ゆゆ。","むにゃむにゃ…","いい ゆめ みよう。"],
+  "ふかふか… お休みにゃ。":["ふかふか… ねむいな。","おやすみ…","すやすや…"],
+  "ごちそうさまにゃ！":["ごちそうさまにゃ！","ゆゆ、ありがとう♡","おいしかった！"]
+};
+function momoWindowThought(){
+  const night=autoRoom.dataset.night==="true",weather=autoRoom.dataset.weather;
+  const lines=weather==="rain"?["あめが ふってる。","ぽつぽつ…","あめの おと、するかな？"]:
+    weather==="snow"?["ゆき、きれいだね。","しろい ゆきだ。","さむいのかな？"]:
+    night?["おつきさま、いるかな？","おそと、まっくらだね。","おほしさま、みえるかな？","しずかだね。"]:
+    weather==="cloud"?["くもが いっぱい。","おそと、どんなかな？","はれると いいな。"]:
+    ["おそと、ひろいなあ。","とりさん、いるかな？","あの くも、なんの かたち？","おそとを みるの、すき。"];
+  return momoChoose("window",lines);
+}
+function momoIdleThought(){
+  const lines=["きょうは なにしよう？","ゆゆは なにしてるかな？","ここ、すきだな。","ちょっと ぼーっと しよう。","なんだか いい きぶん。"];
+  if(typeof careLevel==="function"){
+    if(careLevel("fullness")<35)lines.push("おなか、すいてきたな。");
+    if(careLevel("mood")<35)lines.push("ゆゆと あそびたいな。");
+  }
+  if(autoRoom.dataset.night==="true")lines.push("そろそろ ねようかな？");
+  return momoChoose("idle",lines);
+}
+
 function autoMessage(text,thought=false) {
-  $("room-message").textContent=text;
+  const lines=momoSpeech[text];
+  $("room-message").textContent=lines?momoChoose(text,lines):text;
   $("room-message").dataset.thought=String(thought);
 }
 function autoAfter(ms,fn) {
@@ -3771,7 +3920,7 @@ function scheduleRoomIdle() {
       const pool=choices.filter(k=>k!==lastAutoMoment);
       startAutoMoment(choice(pool.length?pool:choices));return;
     }
-    const choices=["walk","walk","walk","happy-walk","happy-walk","happy-walk","happy-walk","happy-walk","happy-walk","roll","greet","lick","curious","front","tongue","stretch","nap"];
+    const choices=["walk","walk","walk","happy-walk","happy-walk","happy-walk","happy-walk","happy-walk","happy-walk","roll","greet","lick","curious","front","tongue","stretch","nap","think","think"];
     if(sunny)choices.push("sun");
     if(night)choices.push("nap","nap");
     if(grassReady())choices.push("grass","grass","grass");
@@ -3854,8 +4003,7 @@ function playInRoom(action,message,duration,cushionAction=false) {
   if (action === "fish") $("room-fish").hidden = false;
   void room.offsetWidth;
   room.dataset.room = action;
-  $("room-message").dataset.thought = String(action === "sleep");
-  $("room-message").textContent = message;
+  autoMessage(action === "fish" && message === "ぺろぺろ…" ? momoChoose("drinking",["ぺろぺろ… おいしい。","おいしいな♡","ごくごく…"]) : message,action === "sleep");
   roomTimer = setTimeout(() => { clearRoom(); },duration);
   return true;
 }
@@ -4679,8 +4827,8 @@ function go(to) {
   }
   if (to === "room") {
     $("room-title").focus();
-    $("room-message").textContent = careLevel("fullness") < 35 ? "おなか すいたにゃ。" :
-      careLevel("mood") < 35 ? "いっしょに あそびたいにゃ。" : "モモを タップして なでてね。";
+    autoMessage(careLevel("fullness") < 35 ? "おなか すいたにゃ。" :
+      careLevel("mood") < 35 ? "いっしょに あそびたいにゃ。" : "ゆゆ、きてくれた！");
     $("room-tray").hidden = true;
     updateRoomClock();
     roomClock = setInterval(updateRoomClock,60000);
@@ -6134,4 +6282,139 @@ startPlaytimeReminder();
 }
 #room-view[data-life-motion^=jump] .life-motion-canvas{display:block;width:100%;max-width:none}
 #room-view[data-life-motion^=jump] #room-cat::after,#room-view[data-life-motion=step-down] #room-cat::after{display:none}
-</style></body></html>
+</style>
+<style>
+/* Same status region for accessible announcements, with a visual bubble by Momo. */
+#room-message{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:0!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+#momo-thought-bubble[hidden]{display:none!important}
+#momo-thought-bubble{
+ position:absolute;z-index:19;pointer-events:none;box-sizing:border-box;
+ width:max-content;max-width:min(57%,245px);padding:8px 12px;
+ background:#fffaf0;border:1.5px solid #b38b70;border-radius:15px;
+ color:#79523c;box-shadow:0 2px 4px #81523720;
+ font-size:clamp(12px,3.2vw,18px);font-weight:600;line-height:1.45;
+ text-align:center;white-space:normal;overflow-wrap:anywhere;
+ --tail-x:50%;--tail-y:50%;
+}
+#momo-thought-bubble::after{
+ content:"";position:absolute;display:block;width:10px;height:10px;background:#fffaf0;
+ border-right:1.5px solid #b38b70;border-bottom:1.5px solid #b38b70;bottom:-6px;left:var(--tail-x);
+ transform:translateX(-50%) rotate(45deg);border-bottom-right-radius:2px;
+}
+#momo-thought-bubble[data-side=left]::after{bottom:auto;left:auto;right:-6px;top:var(--tail-y);transform:translateY(-50%) rotate(-45deg)}
+#momo-thought-bubble[data-side=right]::after{bottom:auto;left:-6px;top:var(--tail-y);transform:translateY(-50%) rotate(135deg)}
+#momo-thought-bubble[data-thought=true]{background:#fffdf6;border-radius:22px;box-shadow:0 2px 4px #81523718}
+#momo-thought-bubble[data-thought=true]::after{width:7px;height:7px;border:1px solid #b38b70;background:#fffdf6;border-radius:50%;bottom:-10px;transform:translateX(-50%);box-shadow:0 7px 0 -2px #b38b70}
+#momo-thought-bubble[data-thought=true][data-side=left]::after{left:auto;right:-11px;top:var(--tail-y);bottom:auto;transform:translateY(-50%);box-shadow:7px 0 0 -2px #b38b70}
+#momo-thought-bubble[data-thought=true][data-side=right]::after{left:-11px;top:var(--tail-y);bottom:auto;transform:translateY(-50%);box-shadow:-7px 0 0 -2px #b38b70}
+</style>
+
+<script>
+(()=>{
+  const scene=document.getElementById("room-view"),living=document.getElementById("living-room"),cat=document.getElementById("room-cat"),status=document.getElementById("room-message");
+  if(!scene||!living||!cat||!status)return;
+  const bubble=document.createElement("div");
+  bubble.id="momo-thought-bubble";bubble.hidden=true;bubble.setAttribute("aria-hidden","true");scene.append(bubble);
+  let timer=0,frame=0,lastText="";
+  const idle="モモを タップして なでてね。";
+  const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
+  // Actual currently visible sprite bounds, rather than the cushion or a fixed screen point.
+  function visible(el){if(!el)return false;const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden";}
+  function anchor(){
+    const motion=scene.dataset.lifeMotion||"",pose=scene.dataset.newPose||"";
+    let el=cat,fx=.39,fy=.1,flipped=false;
+    if(motion.startsWith("grass-eat")){
+      el=document.getElementById("room-grass-eating");fx=.62;fy=.12;flipped=el.style.transform.includes("-1");
+    }else if(motion){
+      el=cat.querySelector(motion.startsWith("jump")?".life-motion-canvas":".life-motion-img");
+      fx=motion==="window-sit"?.50:motion.startsWith("window")?.32:motion.startsWith("walk")||motion==="gift-sniff"||motion==="step-down"||motion.startsWith("yarn-play")?.24:motion==="floor-roll"?.30:.45;
+      fy=.05;flipped=Number(getComputedStyle(scene).getPropertyValue("--life-face"))<0;
+    }else if(scene.dataset.litterVisit==="using"){
+      el=document.getElementById("room-toilet");fx=.50;fy=.04;
+    }else{
+      const img=cat.querySelector(".new-momo-sprite[data-visible]");
+      if(visible(img)){el=img;fx=pose==="nap"?.32:pose==="belly"?.28:.46;fy=.08;}
+      else{const body=cat.querySelector(".mascot .cat-body");if(visible(body))el=body;}
+      if(scene.dataset.litterVisit==="walk-in"||scene.dataset.litterVisit==="walk-out"){
+        const face=getComputedStyle(scene).getPropertyValue(scene.dataset.litterVisit==="walk-in"?"--litter-in-face":"--litter-out-face");
+        flipped=Number(face)<0;
+      }
+    }
+    if(!visible(el))el=cat;
+    const r=el.getBoundingClientRect();
+    return{x:r.left+r.width*(flipped?1-fx:fx),y:r.top+r.height*fy,box:r};
+  }
+  function layout(bounds,a,w,h,thought){
+    const pad=6,gap=thought?16:11,headX=a.x-bounds.left,headY=a.y-bounds.top;
+    let x=clamp(headX-w/2,pad,bounds.width-w-pad),y=headY-h-gap,side="above";
+    if(y<pad){
+      const right=a.box.right-bounds.left+gap,left=a.box.left-bounds.left-w-gap;
+      // High furniture: put bubble beside the head when above would be clipped.
+      const canRight=right+w<=bounds.width-pad,canLeft=left>=pad;
+      if(canRight||canLeft){
+        const useRight=canRight&&(!canLeft||bounds.width-right>=left+w);
+        x=useRight?right:left;side=useRight?"right":"left";y=clamp(headY-h/2,pad,bounds.height-h-pad);
+      }else{y=pad;}
+    }
+    return{x,y:clamp(y,pad,bounds.height-h-pad),side,tailX:clamp(headX-x,12,w-12),tailY:clamp(headY-y,10,h-10)};
+  }
+  function position(){
+    frame=0;
+    if(bubble.hidden||living.hidden||document.hidden){hide();return;}
+    const sceneRect=scene.getBoundingClientRect(),b=bubble.getBoundingClientRect();
+    if(!sceneRect.width||!sceneRect.height){hide();return;}
+    const p=layout(sceneRect,anchor(),b.width,b.height,bubble.dataset.thought==="true");
+    bubble.style.left=p.x+"px";bubble.style.top=p.y+"px";
+    bubble.dataset.side=p.side;bubble.style.setProperty("--tail-x",p.tailX+"px");bubble.style.setProperty("--tail-y",p.tailY+"px");
+    frame=requestAnimationFrame(position);
+  }
+  function hide(){clearTimeout(timer);timer=0;if(frame)cancelAnimationFrame(frame);frame=0;bubble.hidden=true;}
+  function sync(force=false){
+    if(living.hidden||document.hidden){hide();lastText="";return;}
+    const value=status.textContent.trim();
+    if(!value||value===idle){lastText=value;hide();return;}
+    if(value===lastText&&!force)return;
+    lastText=value;bubble.textContent=value;bubble.dataset.thought=status.dataset.thought==="true"?"true":"false";
+    bubble.hidden=false;clearTimeout(timer);
+    timer=setTimeout(hide,Math.max(2700,Math.min(7000,1800+value.length*155)));
+    if(frame)cancelAnimationFrame(frame);position();
+  }
+  // Observe text replacements (even a repeated line) without reopening on an unrelated style change.
+  new MutationObserver(records=>sync(records.some(r=>r.type==="childList"||r.type==="characterData"))).observe(status,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["data-thought"]});
+  new MutationObserver(()=>sync()).observe(living,{attributes:true,attributeFilter:["hidden"]});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)hide();else if(!living.hidden)lastText=status.textContent.trim();});
+  sync();
+})();
+</script>
+
+<style>
+#record-dialog{box-sizing:border-box;position:fixed!important;inset:auto!important;top:var(--record-top,8px)!important;left:var(--record-center,50%)!important;transform:translateX(-50%)!important;width:min(94vw,560px,var(--record-width,94vw));max-width:none;max-height:var(--record-height,calc(100dvh - 16px));margin:0!important;padding:14px;border:2px solid #c39a7d;border-radius:20px;background:#fff9ef;color:#684b3a;box-shadow:0 10px 35px #654b3855;overflow:auto;overscroll-behavior:contain;font-size:16px;text-align:left;touch-action:pan-y}
+#record-dialog:not([open]){display:none!important}
+#record-dialog::backdrop{background:#49382b73}
+#record-dialog *{box-sizing:border-box}
+.record-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.record-dialog-head h2{font-size:19px;margin:0}
+#record-title small{font-size:11px;color:#9c8978;font-weight:normal}
+#record-dialog button,#record-dialog input,#record-dialog textarea{font:inherit;color:inherit;border:1px solid #c6a98f;border-radius:10px;background:#fff;padding:8px;max-width:100%}
+#record-dialog button{min-height:44px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:#e8c7ae66}
+#record-dialog label{display:block;font-weight:bold;margin:8px 0 5px}
+#record-dialog textarea,#record-dialog input{width:100%;min-height:40px;user-select:text!important;-webkit-user-select:text!important}
+#record-dialog textarea{display:block;resize:none;font:16px/1.4 monospace;min-height:65px;overflow-wrap:anywhere}
+.record-paste-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+#record-dialog #paste-record-code,#record-dialog #record-done{background:#f8f0e0}
+#record-dialog #restore{display:block;width:100%;margin:8px 0 3px;background:#e8c7ae;border-color:#b5896b;box-shadow:0 3px 0 #ad8768;font-weight:700;min-height:50px;color:#684b3a}
+#record-dialog #restore:active{background:#dfb79b}
+#record-dialog #record-message{display:block;margin:8px 0 0;padding:9px;background:#f6ebdd;border-radius:9px;line-height:1.45;font-size:14px;font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
+#record-dialog #record-message[hidden]{display:none!important}
+#record-dialog #record-message[data-kind="error"]{background:#ffe6e0;color:#9b3b35}
+#record-dialog #record-message[data-kind="ready"],#record-dialog #record-message[data-kind="success"]{background:#e4efdb;color:#4b6e3f}
+#record-dialog .record-backup{border-top:1px dashed #cdb295;margin-top:14px;padding-top:6px}
+#record-dialog .record-backup p{font-size:12px;line-height:1.5;margin:5px 0 0;color:#887565}
+#record-dialog #close-record-dialog{font-size:13px;font-weight:normal;background:transparent}
+#record-dialog #save-code{font:16px monospace}
+#record-dialog[data-keyboard="open"]{padding:9px 12px}
+#record-dialog[data-keyboard="open"] .record-backup{display:none}
+#record-dialog[data-keyboard="open"] .record-dialog-head{margin-bottom:3px}
+#record-dialog[data-keyboard="open"] textarea{height:58px;min-height:58px}
+</style>
+</body></html>
