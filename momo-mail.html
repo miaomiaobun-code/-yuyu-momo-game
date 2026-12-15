@@ -225,4 +225,343 @@ try{
   }catch(e){console.warn('Momo post decoration:',e);}
 })();
 </script>
+<script>
+(()=>{
+if(parent===window)return;
+try{
+ const doc=parent.document;
+ if(doc.getElementById("momo-family-runtime"))return;
+ const role=new URLSearchParams(location.search).get("role")==="child"?"child":"mother";
+ const script=doc.createElement("script");
+ script.id="momo-family-runtime";
+ script.textContent="("+function(role){
+ "use strict";
+ // Apply the older child version update without touching game storage.
+if(role==="child" && typeof window.randomizeRoomCatSpawn!=="function" && typeof storeKey!=="undefined" && storeKey==="yuyu-momo-house-christmas-fresh-start-v1-original-art-preview" && typeof go==="function"){
+const look=document.createElement("style");
+look.textContent=`#room-view[data-auto] #room-cat{left:var(--room-cat-left,33%);bottom:var(--room-cat-bottom,10%);width:var(--room-cat-width,32%);z-index:var(--room-cat-z,2);transition:left 1.65s ease-in-out,bottom 1.65s ease-in-out,width 1.65s ease-in-out,transform .8s ease}
+.room-cat{left:var(--room-cat-left,33%);bottom:var(--room-cat-bottom,10%);width:var(--room-cat-width,32%);z-index:var(--room-cat-z,2)}
+#room-view:not([data-auto]):not([data-cushion-action]):is([data-room=curl],[data-room=sleep]) #room-cat{left:var(--room-cat-left,33%);bottom:var(--room-cat-bottom,10%);width:var(--room-cat-width,32%)}
+#room-view:not([data-cushion-action]) .room-item[data-kind=bed]{animation:none}
+#room-view[data-auto=nap] .room-zzz,#room-view:not([data-cushion-action])[data-room=sleep] .room-zzz{left:calc(var(--room-cat-left,33%) + var(--room-cat-width,32%) * .8);bottom:calc(var(--room-cat-bottom,10%) + var(--room-cat-width,32%) * .8)}
+#room-view[data-room=butterfly] #room-cat{left:35%;width:29%;bottom:10%;z-index:3}
+#room-view:is([data-litter-visit=walk-in],[data-litter-visit=walk-out]) .room-cat{left:33%;bottom:10%;width:32%;transition:none}
+@media(prefers-reduced-motion:reduce){#room-view[data-auto] #room-cat{transition:none!important}}`;
+document.head.append(look);
+let roomEntryTimerA = null;
+let roomEntryTimerB = null;
+let lastRoomSpawn = "";
+let roomCatPosition={left:33,bottom:10,width:32,z:2};
+const roomSpawnPresets = [
+  {id:"floor-left", left:14, bottom:10, width:31, z:2},
+  {id:"window-front", left:38, bottom:22, width:28, z:2},
+  {id:"chest-top", left:1.2, bottom:49, width:20, z:5},
+  {id:"cabinet-top", left:76.5, bottom:44.5, width:21, z:3},
+  {id:"floor-right", left:48, bottom:10, width:29, z:2},
+  {id:"walk", start:{left:18, bottom:10, width:30}, end:{left:44, bottom:10, width:30}, z:2}
+];
+function clearRoomEntryTimers() {
+  clearTimeout(roomEntryTimerA);
+  clearTimeout(roomEntryTimerB);
+  roomEntryTimerA = null;
+  roomEntryTimerB = null;
+}
+function setRoomSpawnPosition(left,bottom,width,z=2) {
+  roomCatPosition={left,bottom,width,z};
+  autoRoom.style.setProperty("--room-cat-left", left + "%");
+  autoRoom.style.setProperty("--room-cat-bottom", bottom + "%");
+  autoRoom.style.setProperty("--room-cat-width", width + "%");
+  autoRoom.style.setProperty("--room-cat-z", String(z));
+}
+function randomizeRoomCatSpawn() {
+  clearRoomEntryTimers();
+  const choices = roomSpawnPresets.filter(item => item.id !== lastRoomSpawn);
+  const pick = choices[Math.floor(Math.random() * choices.length)] || roomSpawnPresets[0];
+  lastRoomSpawn = pick.id;
+  if (pick.id !== "walk") {
+    delete autoRoom.dataset.auto;
+    setRoomSpawnPosition(pick.left, pick.bottom, pick.width, pick.z);
+    return;
+  }
+  setRoomSpawnPosition(pick.start.left,pick.start.bottom,pick.start.width,pick.z);
+  autoRoom.dataset.auto = "walk";
+  roomEntryTimerA = setTimeout(() => {
+    if (screen !== "room" || autoRoom.dataset.room !== "idle") return;
+    autoPosition(pick.end.left, pick.end.bottom, pick.end.width);
+  }, 120);
+  roomEntryTimerB = setTimeout(() => {
+    if (screen !== "room" || autoRoom.dataset.room !== "idle") return;
+    delete autoRoom.dataset.auto;
+    setRoomSpawnPosition(pick.end.left, pick.end.bottom, pick.end.width, pick.z);
+  }, 1850);
+}
+resetAutoRoom = function() {
+  clearTimeout(autoRoomTimer); autoRoomTimer = null;
+  clearRoomEntryTimers();
+  delete autoRoom.dataset.auto;
+  for (const prop of ["--auto-x","--auto-y","--auto-width"]) autoRoom.style.removeProperty(prop);
+};
+autoPosition = function(x,y,w=30) {
+  const oldX=roomCatPosition.left;
+  autoRoom.style.setProperty("--walk-facing",x>oldX?"-1":"1");
+  setRoomSpawnPosition(x,y,w,2);
+};
+startAutoMoment = function(kind) {
+  if(!autoRoomAvailable() || autoRoom.dataset.room!=="idle") return false;
+  clearRoomEntryTimers();
+  lastAutoMoment=kind;
+  const night=autoRoom.dataset.night==="true";
+  autoRoom.dataset.room="idle";
+  const finish=()=>{autoMessage("モモを タップして なでてね。");clearRoom();};
+  // Only locomotion changes the resting point. Other poses use its current coordinates.
+  if(kind==="walk" && roomCatPosition.z<=2) {
+    autoRoom.dataset.auto="walk";
+    autoMessage("てくてく… おさんぽ にゃ。");
+    const first=roomCatPosition.left>30?13:43;
+    autoPosition(first,12,29);
+    autoAfter(1850,()=>{autoPosition(first===13?43:13,12,29);autoAfter(1850,finish);});
+  } else if(kind==="sun") {
+    autoRoom.dataset.auto="sun";autoRoom.dataset.room="loaf";
+    autoMessage("ぽかぽか… きもちいいにゃ。",true);autoAfter(7000,finish);
+  } else if(kind==="nap") {
+    autoRoom.dataset.auto="nap";autoRoom.dataset.room="sleep";
+    autoMessage("すやすや…",true);autoAfter(night?17000:11000,finish);
+  } else if(kind==="greet") {
+    autoRoom.dataset.auto="greet";autoMessage("にゃ〜 ♡");autoAfter(2200,finish);
+  } else if(["stretch","belly","lick","curious","front","tongue","sit"].includes(kind)) {
+    autoRoom.dataset.auto=kind;
+    autoMessage({stretch:"のびーっ！",belly:"ごろん… なでてにゃ。",lick:"ぺろぺろ…",curious:"ん？ なにかにゃ？",front:"ちょこん。",tongue:"ぺろっ！",sit:"のびーっ！"}[kind]);
+    autoAfter(3500,finish);
+  } else if(kind==="toy" && roomCatPosition.z<=2) {
+    autoRoom.dataset.auto="walk";
+    const toy=$("room-yarn");
+    const scene=autoRoom.getBoundingClientRect(), box=toy.getBoundingClientRect();
+    const x=Math.max(10,Math.min(46,(box.left+box.width/2-scene.left)/Math.max(1,scene.width)*100-15));
+    autoMessage("おもちゃ、みーつけた！");autoPosition(x,10,30);
+    autoAfter(1750,()=>{autoRoom.dataset.auto="look";autoRoom.dataset.room="tail";autoMessage("しっぽ ふりふり♪");autoAfter(3300,finish);});
+  } else {
+    autoRoom.dataset.auto="look";autoRoom.dataset.room=kind==="curl"?"curl":"blink";
+    autoMessage(kind==="curl"?"くるん。":"モモが こっちを 見たよ。",kind==="curl");
+    autoAfter(3500,finish);
+  }
+  return true;
+};
+scheduleRoomIdle = function() {
+  clearTimeout(roomIdleTimer);
+  if (screen !== "room" || document.hidden || litterVisit) return;
+  const delay=Math.max(8500+Math.random()*5500,autoRoomQuietUntil-Date.now());
+  roomIdleTimer=setTimeout(()=>{
+    if(!autoRoomAvailable() || autoRoom.dataset.room!=="idle") {scheduleRoomIdle();return;}
+    const night=autoRoom.dataset.night==="true";
+    const sunny=!night && !["rain","snow","cloud"].includes(autoRoom.dataset.weather);
+    const choices=["greet","blink","curl","belly","lick","curious","front","tongue","stretch"];
+    if(roomCatPosition.z<=2) choices.push("walk");
+    if(sunny) choices.push("sun");
+    if(roomCatPosition.z<=2 && !$("room-yarn").hidden) choices.push("toy");
+    if(night) choices.push("nap","nap");
+    const pool=choices.filter(k=>k!==lastAutoMoment);
+    startAutoMoment(pool[Math.floor(Math.random()*pool.length)]);
+  },delay);
+};
+clearRoom = function(schedule = true) {
+  resetAutoRoom();
+  clearTimeout(roomTimer);
+  clearTimeout(roomIdleTimer);
+  if (butterflyChaseFrame !== null) {
+    cancelAnimationFrame(butterflyChaseFrame);
+    butterflyChaseFrame = null;
+    const cat = $("room-cat");
+    delete cat.dataset.jumping;
+    delete cat.dataset.facing;
+    cat.style.removeProperty("--chase-x");
+    cat.style.removeProperty("--chase-y");
+  }
+  $("room-view").dataset.room = "idle";
+  delete autoRoom.dataset.cushionAction;
+  $("room-message").dataset.thought = "false";
+  $("room-fish").hidden = true;
+  if (schedule) {
+    scheduleRoomIdle();
+    if (waitingButterfly) {
+      const {flight,animation} = waitingButterfly;
+      waitingButterfly = null;
+      animation.play();
+      startButterflyChase(flight);
+    }
+  }
+};
+playInRoom = function(action,message,duration,cushionAction=false) {
+  cushionAction=cushionAction||cushionMoments.some(m=>m[0]===action&&m[1]===message);
+  if (litterVisit || $("room-view").dataset.room === "fish") return false;
+  clearRoom(false);
+  $("room-tray").hidden = true;
+  const room = $("room-view");
+  if(cushionAction){room.dataset.cushionAction="yes";setRoomSpawnPosition(34,5,32,2);}
+  else if(["fish","wand","yarn"].includes(action))setRoomSpawnPosition(33,10,32,2);
+  if (action === "fish") $("room-fish").hidden = false;
+  void room.offsetWidth;
+  room.dataset.room = action;
+  $("room-message").dataset.thought = String(action === "sleep");
+  $("room-message").textContent = message;
+  roomTimer = setTimeout(() => { clearRoom(); },duration);
+  return true;
+};
+startButterflyChase = function(flight) {
+  if (screen !== "room" ||
+      litterVisit || !autoRoomAvailable() || autoRoom.dataset.auto || $("window-day").hidden || !$("room-tray").hidden || !$("litter-panel").hidden ||
+      !["idle","blink","loaf","curl"].includes($("room-view").dataset.room)) return;
+  clearRoom(false);
+  const room = $("room-view");
+  const cat = $("room-cat");
+  setRoomSpawnPosition(35,10,29,2);
+  room.dataset.room = "butterfly";
+  $("room-message").textContent = "ちょうちょだ！ まてまて〜";
+  const startedAt = performance.now();
+  let lastFrame = startedAt;
+  let x = 0;
+
+  function follow(now) {
+    const progress = (now - startedAt) / 7900;
+    if (progress >= 1) {
+      $("room-message").textContent = "とんでいったにゃ。";
+      clearRoom();
+      return;
+    }
+    const butterfly = flight.getBoundingClientRect();
+    const scene = room.getBoundingClientRect();
+    const butterflyX = butterfly.left + butterfly.width / 2 - scene.left;
+    const butterflyY = butterfly.top + butterfly.height / 2 - scene.top;
+    const facingLeft = butterflyX < cat.offsetLeft + x + cat.offsetWidth * .45;
+    const pawX = cat.offsetWidth * (facingLeft ? .25 : .75);
+    const targetLeft = Math.max(2,Math.min(scene.width - cat.offsetWidth - 2,butterflyX - pawX));
+    const pursuit = Math.min(1,progress / .12,(1 - progress) / .13);
+    const targetX = (targetLeft - cat.offsetLeft) * pursuit;
+    x += (targetX - x) * (1 - Math.exp(-(now - lastFrame) / 90));
+    lastFrame = now;
+    const jump = butterflyJump(progress);
+    const crouchY = -scene.height * .09 * pursuit;
+    const reachY = Math.min(crouchY,butterflyY + scene.height * .053 - cat.offsetTop - cat.offsetHeight * .22);
+    cat.dataset.jumping = String(jump > .26);
+    cat.dataset.facing = facingLeft ? "left" : "right";
+    cat.style.setProperty("--chase-x",x + "px");
+    cat.style.setProperty("--chase-y",crouchY + (reachY - crouchY) * jump + "px");
+    butterflyChaseFrame = requestAnimationFrame(follow);
+  }
+  butterflyChaseFrame = requestAnimationFrame(follow);
+};
+const originalGo=go;
+go=function(to){
+ const result=originalGo.apply(this,arguments);
+ if(to==="room"&&screen==="room")randomizeRoomCatSpawn();
+ return result;
+};
+if(screen==="room"&&autoRoom.dataset.room==="idle"&&!litterVisit)randomizeRoomCatSpawn();
+}
+
+// Warm the original LED candle in place, without changing gift ownership or the save format.
+if(typeof christmasGifts!=="undefined"){
+ const lamp=christmasGifts.find(g=>g.place==="sleep-lamp");
+ if(lamp&&!lamp.momoLit){
+  lamp.momoLit=true;
+  const originalSource=lamp.src;
+  const photo=new Image();
+  const css=document.createElement("style");
+  css.textContent=`
+  .momo-lit-lamp{filter:brightness(1.07) drop-shadow(0 0 2px #ffb84988);animation:momoLampGlow 2.6s ease-in-out infinite}
+  @keyframes momoLampGlow{0%,100%{filter:brightness(1.06) drop-shadow(0 0 2px #ffbd658c)}50%{filter:brightness(1.15) drop-shadow(0 0 5px #ffba4dc0)}}
+  @media(prefers-reduced-motion:reduce){.momo-lit-lamp{animation:none}}
+  `;
+  document.head.append(css);
+  const decorate=img=>img.classList.add("momo-lit-lamp");
+  if(typeof appendGiftArt==="function"){
+   const oldAppend=appendGiftArt;
+   appendGiftArt=function(host,gift){
+    const result=oldAppend.apply(this,arguments);
+    if(gift.place==="sleep-lamp")host.querySelectorAll("img").forEach(decorate);
+    return result;
+   };
+  }
+  const repaint=()=>{
+   for(const img of document.querySelectorAll("img")){
+    if(img.getAttribute("src")===originalSource||img.getAttribute("src")===lamp.src){
+     img.src=lamp.src;decorate(img);
+    }
+   }
+  };
+  repaint();
+  photo.onload=()=>{
+   try{
+    const c=document.createElement("canvas");
+    c.width=photo.naturalWidth;c.height=photo.naturalHeight;
+    const ctx=c.getContext("2d");
+    ctx.scale(c.width/540,c.height/493);
+    // Subtle halo behind the original flame.
+    const halo=ctx.createRadialGradient(284,116,8,284,116,145);
+    halo.addColorStop(0,"rgba(255,200,74,.65)");
+    halo.addColorStop(.43,"rgba(255,193,81,.25)");
+    halo.addColorStop(1,"rgba(255,184,72,0)");
+    ctx.fillStyle=halo;ctx.fillRect(115,0,340,280);
+    ctx.drawImage(photo,0,0,540,493);
+    // The existing white LED flame becomes warm amber, retaining the wax silhouette.
+    ctx.save();ctx.beginPath();
+    ctx.moveTo(319,0);ctx.bezierCurveTo(355,33,333,117,305,187);
+    ctx.bezierCurveTo(289,241,259,241,235,219);
+    ctx.bezierCurveTo(211,178,239,103,266,51);
+    ctx.bezierCurveTo(287,13,305,0,319,0);
+    ctx.closePath();ctx.clip();
+    const flame=ctx.createLinearGradient(325,0,260,234);
+    flame.addColorStop(0,"rgba(255,172,42,.85)");
+    flame.addColorStop(.27,"rgba(255,218,95,.8)");
+    flame.addColorStop(.64,"rgba(255,247,188,.9)");
+    flame.addColorStop(1,"rgba(255,191,58,.82)");
+    ctx.fillStyle=flame;ctx.fillRect(200,0,155,242);
+    ctx.restore();
+    lamp.src=c.toDataURL("image/png");
+    repaint();
+   }catch(e){console.warn("Momo candle lighting:",e);}
+  };
+  photo.src=originalSource;
+ }
+}
+
+// iOS installed web-app icon badges; ask permission only on an explicit click.
+const nav=window.navigator;
+const dialog=document.getElementById("momo-mail-dialog");
+const frame=document.getElementById("momo-mail-frame");
+const badge=document.getElementById("momo-mail-badge");
+if(dialog&&frame&&badge&&typeof nav.setAppBadge==="function"&&"Notification" in window&&!document.getElementById("momo-badge-enable")){
+ let unread=badge.hidden?0:Math.max(1,parseInt(badge.textContent,10)||1);
+ function syncBadge(){
+  if(Notification.permission!=="granted")return;
+  const fn=unread?()=>nav.setAppBadge(unread):()=>typeof nav.clearAppBadge==="function"?nav.clearAppBadge():nav.setAppBadge(0);
+  try{Promise.resolve(fn()).catch(()=>{});}catch{}
+ }
+ const btn=document.createElement("button");
+ btn.type="button";btn.id="momo-badge-enable";btn.className="button";
+ btn.style.cssText="font-size:12px;min-height:32px;padding:4px 10px;background:#fff0d0;border-color:#d9a97d;align-self:flex-start";
+ function permissionUI(){
+  btn.hidden=Notification.permission==="granted";
+  btn.textContent=Notification.permission==="denied"?"通知は iPhone の 設定から":"🔔 アイコンに おしらせ";
+  syncBadge();
+ }
+ btn.onclick=async()=>{
+  if(Notification.permission==="denied"){alert("iPhone の「設定」→「通知」で、このアプリの通知をオンにしてね。");return;}
+  try{await Notification.requestPermission();}catch{}
+  permissionUI();
+ };
+ dialog.insertBefore(btn,frame);
+ window.addEventListener("message",e=>{
+  if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.type!=="momo-mail-unread")return;
+  unread=Math.max(0,Math.min(999,Number(e.data.count)||0));syncBadge();
+ });
+ window.addEventListener("pageshow",permissionUI);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)permissionUI();});
+ permissionUI();
+}
+
+ }.toString()+")("+JSON.stringify(role)+");";
+ doc.head.appendChild(script);
+}catch(e){console.warn("Momo family enhancement:",e);}
+})();
+</script>
 </body></html>
