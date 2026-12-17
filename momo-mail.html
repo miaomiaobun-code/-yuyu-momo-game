@@ -222,10 +222,13 @@ main[data-android-writing=true] #history{padding:7px 8px;gap:9px}
 #history .avatar[data-person=child]::before{background-size:218.8% 193%;background-position:8.5% 0%;clip-path:polygon(0 0,100% 0,100% 94%,53% 100%,0 100%)}
 #history .avatar[data-person=mother]::before{background-size:212.7% 185%;background-position:100% 0%;clip-path:polygon(0 0,100% 0,100% 100%,44% 100%,0 91%)}
 #history .avatar[data-person=father]::before{background-size:188.5% 195%;background-position:50% 100%;clip-path:polygon(4% 7%,42% 0,90% 9%,100% 100%,0 100%,0 35%)}
-</style></head><body><main>
+</style><style>#recipients[hidden]{display:none!important}</style></head><body><main>
 <header><div class="head-copy"><h1>もものポスト</h1><p id="subtitle">ゆゆと ママの おてがみ</p></div><button id="read-mode" type="button" aria-label="キーボードを とじて おてがみを よむ">よむ ↗</button><img id="mail-cat" alt="モモ" width="100" height="108"></header>
 <div id="standalone" hidden><button data-role="child">ゆゆ</button><button data-role="mother">ママ</button></div>
-<nav id="recipients" hidden></nav><div id="status" role="status">よみこみ中…</div><button id="refresh" type="button" hidden>もういちど つなぐ</button>
+<nav id="recipients" aria-label="おてがみの あいて" hidden>
+<button class="recipient" type="button" data-thread="mother" aria-pressed="true">ママ<span id="thread-mother-badge" class="recipient-badge" hidden></span></button>
+<button class="recipient" type="button" data-thread="father" aria-pressed="false">パパ<span id="thread-father-badge" class="recipient-badge" hidden></span></button>
+</nav><div id="status" role="status">よみこみ中…</div><button id="refresh" type="button" hidden>もういちど つなぐ</button>
 <form id="login" hidden><p id="login-lead">ママと いっしょに ログインしてね。</p><label>メールアドレス<input id="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></label><label>パスワード<input id="password" type="password" autocomplete="current-password" required></label><button id="login-button">ログイン</button></form>
 <div id="history" hidden role="log" aria-label="おてがみ" aria-live="polite"></div>
 <form id="composer" hidden><div class="write"><textarea id="text" maxlength="500" rows="2" placeholder="おてがみを かいてね…" aria-label="おてがみ"></textarea><div class="quick"><button type="button" aria-label="ハート">💗</button><button type="button" aria-label="ねこ">🐱</button><button type="button" aria-label="きらきら">✨</button><button type="button" aria-label="にこにこ">😊</button><span id="count">0/500</span></div></div><button id="send" type="submit" aria-label="おてがみを おくる"><span class="paw-button" aria-hidden="true"><span class="paw"><i class="toe"></i><i class="toe"></i><i class="toe"></i><i class="toe"></i><i class="pad"></i></span></span>おくる</button></form>
@@ -254,7 +257,7 @@ const threadDefs={
  mother:{collection:'momoPrivateMail',partner:role==='child'?'mother':'child',members:[uids.child,uids.mother]},
  father:{collection:'momoPapaMail',partner:role==='child'?'father':'child',members:[uids.child,uids.father]}
 };
-const keys=[role==='father'?'father':'mother'];
+const keys=role==='child'?['mother','father']:[role==='father'?'father':'mother'];
 const threads=Object.fromEntries(keys.map(key=>{
  // The existing mother–child read markers remain unchanged.
  const readKey=key==='mother'?'momo-firebase-mail-read-v1-'+role:'momo-firebase-mail-read-v1-'+role+'-father';
@@ -302,7 +305,7 @@ function updateUnread(){
 function controls(){
  $('send').disabled=!active().connected||sending||!activeUid||!$('text').value.trim();
  $('logout').disabled=sending;
- for(const b of document.querySelectorAll('[data-thread]'))b.disabled=sending;
+ for(const b of document.querySelectorAll('#recipients button[data-thread]'))b.disabled=sending;
 }
 function threadStatus(){
  const t=active();
@@ -344,13 +347,13 @@ function switchThread(key){
  active().fresh.clear();active().animated.clear();active().signature='';
  current=key;const t=active();$('text').value=t.draft;
  $('subtitle').textContent='ゆゆと '+names[key]+'の おてがみ';
- document.querySelectorAll('[data-thread]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.thread===key)));
+ document.querySelectorAll('#recipients button[data-thread]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.thread===key)));
  clearTimeout(letterTimer);letterTimer=null;
  document.querySelector('main').dataset.thread=key;
  $('text').placeholder=names[key]+'に おてがみを かいてね…';
  render(true);updateUnread();threadStatus();syncComposer();
 }
-document.querySelectorAll('[data-thread]').forEach(b=>b.onclick=()=>switchThread(b.dataset.thread));
+document.querySelectorAll('#recipients button[data-thread]').forEach(b=>b.onclick=()=>switchThread(b.dataset.thread));
 document.querySelector('main').dataset.thread=current;
 function stop(){
  generation++;
@@ -396,7 +399,8 @@ function subscribe(t,user){
 function start(user){
  stop();activeUid=user.uid;
  $('login').hidden=true;$('account').hidden=false;$('history').hidden=false;$('composer').hidden=false;$('refresh').hidden=true;
- $('recipients').hidden=true;
+ $('recipients').hidden=role!=='child';
+ $('text').placeholder=names[current]+'に おてがみを かいてね…';
  render(true);threadStatus();controls();
  for(const key of keys)subscribe(threads[key],user);
 }
