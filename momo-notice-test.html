@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>毛毛·通知测试</title>
+<meta name="theme-color" content="#edf3fa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="momo-notice-test.webmanifest">
+<link rel="icon" type="image/png" href="momo-notice-test-192.png">
+<link rel="apple-touch-icon" href="momo-notice-test-192.png">
+<style>
+:root{color-scheme:light;--ink:#334b60;--accent:#375f86;--border:#d5e0eb;--muted:#60758a;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;background:#edf3fa;color:var(--ink);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans CJK SC",sans-serif}
+main{max-width:610px;margin:auto;padding:24px 16px 44px}header{display:flex;align-items:center;gap:16px;margin:4px 0 20px}header img{width:66px;height:66px;border-radius:18px}h1{font-size:25px;line-height:1.25;margin:0 0 4px}header p{font-size:14px;margin:0;color:var(--muted)}
+section{background:var(--paper);border:1px solid var(--border);border-radius:18px;margin:12px 0;padding:17px 18px;box-shadow:0 3px 8px #3147600a}h2{font-size:18px;margin:0 0 8px}p{margin:8px 0 12px}small{display:block;color:var(--muted);font-size:13px}button{border:1px solid var(--border);border-radius:11px;font:inherit;font-weight:650;color:var(--ink);background:#f3f7fb;padding:11px 12px;min-height:48px;cursor:pointer;text-align:center;width:100%;margin:4px 0}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}button:disabled{opacity:.52;cursor:not-allowed}.pair{display:flex;gap:8px}.pair>*{flex:1}dl{display:grid;grid-template-columns:minmax(115px,1fr) 1.1fr;gap:5px 12px;margin:0;font-size:14px}dt{color:var(--muted)}dd{margin:0;font-weight:600;overflow-wrap:anywhere}.ok{color:#2e7955}.warn{color:#96642e}.bad{color:#ad414e}
+#status{white-space:pre-wrap;word-break:break-word;font-size:14px;border-radius:12px;background:#edf3fa;padding:12px;margin:12px 0 0;min-height:48px}footer{font-size:12px;color:var(--muted);text-align:center;padding:12px 3px}summary{cursor:pointer;font-weight:650}
+</style>
+</head>
+<body>
+<main>
+<header><img src="momo-notice-test-192.png" alt=""><div><h1>毛毛 · 通知测试</h1><p>独立测试，不是柚柚的游戏</p></div></header>
+<section>
+<h2>1. 安装测试 App</h2>
+<p>在 Chrome 点击右上角 ⋮ →「安装应用」或「添加到主屏幕」。请用新图标打开本页，再测试通知。</p>
+<button id="install" class="primary" disabled>等待浏览器安装提示</button>
+<small>也可能只创建网页快捷方式。是否能独立安装，以桌面长按图标是否有应用信息为准。</small>
+</section>
+<section>
+<h2>2. 测试桌面红点</h2>
+<button class="primary" id="permission" disabled>允许测试通知</button>
+<div class="pair"><button id="immediate" disabled>立即发送</button><button id="delayed" disabled>10 秒后发送</button></div>
+<small>点击「10 秒后发送」，立刻返回桌面，等待约 10 秒查看本测试 App 的图标。测试通知静音，不含真实信件。</small>
+<button id="clear" disabled>清除本测试的通知</button>
+<div id="status" role="status" aria-live="polite">正在检测浏览器能力…</div>
+</section>
+<section>
+<h2>3. 后台推送能力</h2>
+<p>下面只检测能否向浏览器注册推送，不会读取游戏或发真实消息。检测后自动取消新建的测试订阅。</p>
+<button id="push" disabled>检测是否能注册推送</button>
+<small id="pushresult">尚未测试。即使注册成功，也不代表关闭 App 后一定能收到远程消息。</small>
+</section>
+<section>
+<h2>检测结果</h2>
+<dl>
+<dt>独立窗口模式</dt><dd id="display">检测中</dd>
+<dt>安全连接</dt><dd id="secure">检测中</dd>
+<dt>测试后台服务</dt><dd id="worker">检测中</dd>
+<dt>通知功能</dt><dd id="notify">检测中</dd>
+<dt>通知权限</dt><dd id="perm">检测中</dd>
+<dt>后台推送接口</dt><dd id="pushapi">检测中</dd>
+<dt>安装提示</dt><dd id="installstate">检测中</dd>
+</dl>
+</section>
+<footer>不登录、不连接 Firebase、不保存游戏数据。<br>浏览器的通知权限可能与同网站的游戏共享；测试通知和后台服务仅限本页。</footer>
+</main>
+<script>
+(function(){
+'use strict';
+const el=function(id){return document.getElementById(id)};
+const page=new URL('momo-notice-test.html',location.href);
+let registration=null, deferred=null, busy=false, pushing=false;
+const secure=window.isSecureContext===true;
+const supportsNotifications='Notification' in window;
+const supportsWorker='serviceWorker' in navigator;
+function write(id,text,kind){el(id).textContent=text;el(id).className=kind||'';}
+function say(text,kind){write('status',text,kind);}
+function errorText(e){return ((e && e.name)?e.name+': ':'')+(e&&e.message?e.message:String(e));}
+function permission(){return supportsNotifications?Notification.permission:'unavailable'}
+function isStandalone(){return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;}
+function refresh(){
+ const perm=permission(),standalone=isStandalone();
+ write('display',standalone?'独立窗口（需确认桌面图标）':'浏览器窗口',standalone?'ok':'warn');
+ write('secure',secure?'HTTPS / 安全':'不支持',secure?'ok':'bad');
+ write('notify',supportsNotifications?'支持系统通知接口':'不支持',supportsNotifications?'ok':'bad');
+ write('perm',perm==='granted'?'已允许':perm==='denied'?'已禁止':perm==='default'?'尚未允许':'不支持',perm==='granted'?'ok':perm==='denied'?'bad':'warn');
+ write('worker',registration&&registration.active?'已就绪':supportsWorker?'等待 / 未就绪':'不支持',registration&&registration.active?'ok':'warn');
+ const canPush=!!(registration&&registration.pushManager&&typeof registration.pushManager.subscribe==='function');
+ write('pushapi',canPush?'接口可用（未验证送达）':'没有可用接口',canPush?'ok':'warn');
+ write('installstate',standalone?'已在独立窗口':deferred?'可请求安装':'未收到安装提示',standalone||deferred?'ok':'warn');
+ el('install').disabled=!deferred||standalone;
+ el('install').textContent=standalone?'已在独立窗口':deferred?'安装测试 App':'请从右上角菜单添加';
+ el('permission').disabled=!supportsNotifications||!registration||perm==='granted'||busy;
+ el('permission').textContent=perm==='granted'?'通知已允许':perm==='denied'?'已禁止，请在浏览器设置中允许':'允许测试通知';
+ const canNotify=!!(registration&&registration.active&&perm==='granted'&&!busy);
+ el('immediate').disabled=!canNotify;el('delayed').disabled=!canNotify;el('clear').disabled=!registration||!registration.active||busy;
+ el('push').disabled=!canNotify||!canPush||pushing;
+}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;refresh();});
+window.addEventListener('appinstalled',function(){deferred=null;refresh();say('安装流程已完成，请回桌面确认新图标。','ok');});
+el('install').onclick=async function(){if(!deferred)return;const event=deferred;deferred=null;try{await event.prompt();const c=await event.userChoice;say('安装选择：'+c.outcome+'。返回桌面检查新图标。');}catch(e){say(errorText(e),'bad')}refresh();};
+function withTimeout(p,ms,label){
+ return new Promise(function(resolve,reject){
+  const timer=setTimeout(function(){reject(new Error(label+'超时'));},ms);
+  Promise.resolve(p).then(function(v){clearTimeout(timer);resolve(v);},function(e){clearTimeout(timer);reject(e);});
+ });
+}
+async function boot(){
+ refresh();
+ if(!secure||!supportsWorker){say('浏览器不支持此测试所需的 HTTPS 后台服务。','bad');return;}
+ try{
+   // File-only scope is intentional: does not control the existing game or its mail pages.
+   const own=await navigator.serviceWorker.register('momo-notice-test-sw.js',{scope:'./momo-notice-test.html'});
+   if(own.scope!==page.href)throw new Error('测试范围不正确，已停止使用');
+   if(!own.active){
+     await withTimeout(new Promise(function(resolve,reject){
+       function check(){if(own.active){resolve();return}const w=own.installing||own.waiting;if(w){if(w.state==='redundant'){reject(new Error('后台服务安装失败'));return}w.addEventListener('statechange',check,{once:true});}}
+       own.addEventListener('updatefound',check);check();
+     }),15000,'后台服务初始化');
+   }
+   registration=own;refresh();say('测试服务就绪。先安装测试 App，再允许通知。','ok');
+ }catch(e){say('初始化失败：'+errorText(e),'bad');refresh();}
+}
+el('permission').onclick=async function(){
+ if(permission()==='denied'){say('通知被浏览器阻止。可以在 Chrome 设置 → 网站设置 → 通知中查看该网站权限，不需要清除数据。','warn');return}
+ try{const p=await Notification.requestPermission();refresh();say(p==='granted'?'通知已允许。现在可以发送测试通知。':'未获得通知权限。',p==='granted'?'ok':'warn');}
+ catch(e){say(errorText(e),'bad');refresh();}
+};
+function sendCommand(type,extra){
+ return withTimeout(new Promise(function(resolve,reject){
+   const channel=new MessageChannel();
+   channel.port1.onmessage=function(e){channel.port1.close();if(e.data&&e.data.ok)resolve(e.data);else reject(new Error(e.data&&e.data.message||'后台服务未确认'));};
+   registration.active.postMessage(Object.assign({type:type},extra||{}),[channel.port2]);
+ }),25000,'测试通知');
+}
+async function runTest(delay){
+ if(busy||!registration)return;busy=true;refresh();
+ say(delay?'已安排 10 秒后发送，请现在返回桌面。':'正在发送一条测试通知…');
+ try{const result=await sendCommand('test-notification',{delay:delay});say(result.count>0?'系统通知已创建（'+result.count+'条）。请返回桌面，观察测试图标是否有小圆点或数字。':'通知接口返回成功，但未检测到活动通知，请查看通知栏。',result.count>0?'ok':'warn');}
+ catch(e){say('发送失败：'+errorText(e),'bad');}
+ finally{busy=false;refresh();}
+}
+el('immediate').onclick=function(){runTest(0);};el('delayed').onclick=function(){runTest(10000);};
+el('clear').onclick=async function(){if(!registration)return;try{await sendCommand('clear-test-notification');say('本测试的通知已清除。','ok');}catch(e){say(errorText(e),'bad');}};
+el('push').onclick=async function(){
+ if(pushing||!registration||!registration.pushManager)return;
+ pushing=true;refresh();write('pushresult','正在检测，请稍候…');
+ let sub=null,newSubscription=false;
+ try{
+   const pm=registration.pushManager;
+   const existing=await pm.getSubscription();
+   if(existing){write('pushresult','已有测试订阅，未更改它。接口可注册，但未验证远程送达。','ok');return;}
+   // A disposable public key, generated locally; no endpoint is displayed or sent to our server.
+   const key=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+   const publicKey=new Uint8Array(await crypto.subtle.exportKey('raw',key.publicKey));
+   const pending=pm.subscribe({userVisibleOnly:true,applicationServerKey:publicKey});
+   // Clean up a late subscription too, even if the diagnostic wait timed out.
+   pending.then(function(s){sub=s;newSubscription=true;return s.unsubscribe();}).catch(function(){});
+   sub=await withTimeout(pending,18000,'推送注册');
+   newSubscription=true;
+   write('pushresult','注册成功！设备具备基本推送注册能力。本次没有发送远程消息，实际后台送达仍需后续测试。','ok');
+ }catch(e){write('pushresult','注册未成功：'+errorText(e)+'。如果设备缺少推送服务，可能需要其他方案。','bad');}
+ finally{
+   if(sub&&newSubscription)try{await sub.unsubscribe()}catch(e){}
+   pushing=false;refresh();
+ }
+};
+document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
+window.addEventListener('pageshow',refresh);boot();
+}());
+</script>
+</body>
+</html>

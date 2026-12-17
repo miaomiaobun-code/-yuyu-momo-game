@@ -1,0 +1,16 @@
+{
+  "id": "./momo-notice-test.html",
+  "name": "毛毛 · 通知测试",
+  "short_name": "毛毛通知测试",
+  "lang": "zh-CN",
+  "start_url": "./momo-notice-test.html",
+  "scope": "./momo-notice-test.html",
+  "display": "standalone",
+  "background_color": "#edf3fa",
+  "theme_color": "#edf3fa",
+  "prefer_related_applications": false,
+  "icons": [
+    {"src": "momo-notice-test-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "momo-notice-test-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
