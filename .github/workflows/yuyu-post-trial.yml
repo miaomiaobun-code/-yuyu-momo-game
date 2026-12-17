@@ -1,0 +1,371 @@
+name: Yuyu mailbox trial
+"on":
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build private mailbox client
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/yuyu-poll"
+          mkdir -p "$W/src/main/java/jp/momopost/letters" "$W/src/main/res/drawable" "$W/src/main/res/drawable-xxxhdpi"
+          cp papa-mail-icon-192.png "$W/src/main/res/drawable-xxxhdpi/momo.png"
+          python3 - "$W" <<'PY'
+          import sys,pathlib,re
+          s=pathlib.Path('momo-mail.html').read_text()
+          def field(k):
+              v=re.search(r"""\b"""+k+r"""\s*:\s*['"]([A-Za-z0-9:_-]+)['"]""",s)
+              if not v: raise ValueError(k)
+              return v[1]
+          data={k:field(k) for k in ['apiKey','projectId','appId']}
+          for key in ['child','mother']:
+              data[key]=re.search(r"""\b"""+key+r"""\s*:\s*['"]([A-Za-z0-9_-]{28})['"]""",s)[1]
+          assert data['projectId']=='momo-mail-68125' and data['child']!=data['mother']
+          pathlib.Path(sys.argv[1]+'/src/main/java/jp/momopost/letters/Config.java').write_text('package jp.momopost.letters; final class Config {'+''.join('static final String '+k+'="'+v+'";' for k,v in data.items())+'}')
+          PY
+          cd "$W"
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'YuyuPost'
+          EOF
+          echo 'android.useAndroidX=true' > gradle.properties
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.9.2' }
+          android {
+              namespace 'jp.momopost.letters'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'jp.momopost.letters'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0-trial'
+              }
+              buildTypes { debug { debuggable false } }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          dependencies {
+              implementation platform('com.google.firebase:firebase-bom:33.12.0')
+              implementation 'com.google.firebase:firebase-auth'
+              implementation 'com.google.firebase:firebase-firestore'
+          }
+          EOF
+          cat > src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+           <uses-permission android:name="android.permission.INTERNET"/>
+           <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+           <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+           <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+           <application android:name=".Post" android:icon="@drawable/momo" android:label="もものポスト" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            <activity android:name=".Main" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|keyboardHidden|screenSize">
+             <intent-filter>
+              <action android:name="android.intent.action.MAIN"/>
+              <category android:name="android.intent.category.LAUNCHER"/>
+             </intent-filter>
+            </activity>
+            <service android:name=".Check" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+           </application>
+          </manifest>
+          EOF
+          cat > src/main/res/drawable/letter.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+           <path android:fillColor="#FFFFFFFF" android:pathData="M2,4H22V20H2Z M3,5L12,12L21,5V7L12,14L3,7Z" android:fillType="evenOdd"/>
+          </vector>
+          EOF
+          J=src/main/java/jp/momopost/letters
+          cat > "$J/Post.java" <<'EOF'
+          package jp.momopost.letters;
+          import android.app.*;
+          import android.app.job.*;
+          import android.content.*;
+          import com.google.firebase.*;
+          import com.google.firebase.auth.*;
+          import com.google.firebase.firestore.*;
+          import java.util.*;
+
+          public class Post extends Application {
+           static final int PERIOD=10, QUICK=11, NOTICE=12;
+           static final String CHANNEL="letter";
+           static FirebaseAuth auth;
+           static CollectionReference mail;
+           static SharedPreferences prefs;
+           static NotificationManager nm;
+           static JobScheduler jobs;
+           static int session;
+
+           public void onCreate(){
+            super.onCreate();
+            FirebaseApp app=FirebaseApp.initializeApp(this,new FirebaseOptions.Builder()
+              .setApiKey(Config.apiKey).setProjectId(Config.projectId).setApplicationId(Config.appId).build(),"Yuyu");
+            auth=FirebaseAuth.getInstance(app);
+            FirebaseFirestore db=FirebaseFirestore.getInstance(app);
+            db.setFirestoreSettings(new FirebaseFirestoreSettings.Builder().setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build());
+            mail=db.collection("momoPrivateMail");
+            prefs=getSharedPreferences("checks",MODE_PRIVATE);
+            nm=getSystemService(NotificationManager.class);
+            jobs=getSystemService(JobScheduler.class);
+            NotificationChannel c=new NotificationChannel(CHANNEL,"ももの おてがみ",NotificationManager.IMPORTANCE_DEFAULT);
+            c.setShowBadge(true);nm.createNotificationChannel(c);
+           }
+           static boolean child(){FirebaseUser u=auth.getCurrentUser();return u!=null&&Config.child.equals(u.getUid());}
+           static boolean allowed(){return nm.areNotificationsEnabled()&&nm.getNotificationChannel(CHANNEL).getImportance()!=0;}
+           static boolean schedule(Context c,boolean quick){
+            if(!child()||!prefs.contains("sec"))return false;
+            if(!quick&&jobs.getPendingJob(PERIOD)!=null)return true;
+            JobInfo.Builder b=new JobInfo.Builder(quick?QUICK:PERIOD,new ComponentName(c,Check.class))
+              .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY);
+            if(quick)b.setMinimumLatency(60000).setOverrideDeadline(120000);
+            else b.setPeriodic(15*60*1000L).setPersisted(true);
+            try{return jobs.schedule(b.build())==JobScheduler.RESULT_SUCCESS;}catch(RuntimeException e){return false;}
+           }
+           static Timestamp cursor(){return new Timestamp(prefs.getLong("sec",0),prefs.getInt("nano",0));}
+           static void advance(Timestamp time){
+            if(!prefs.contains("sec")||time.compareTo(cursor())>0)
+              prefs.edit().putLong("sec",time.getSeconds()).putInt("nano",time.getNanoseconds()).apply();
+           }
+           static void logout(){
+            session++;jobs.cancelAll();nm.cancel(NOTICE);prefs.edit().clear().apply();auth.signOut();
+           }
+           static void notifyLetter(Context context){
+            PendingIntent open=PendingIntent.getActivity(context,0,new Intent(context,Main.class)
+             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n=new Notification.Builder(context,CHANNEL).setSmallIcon(R.drawable.letter)
+             .setContentTitle("ゆゆへ　おてがみだよ！").setContentText("ママから とどいたよ 🐾")
+             .setVisibility(Notification.VISIBILITY_PRIVATE).setNumber(1).setAutoCancel(false).setContentIntent(open).build();
+            nm.notify(NOTICE,n);
+           }
+          }
+          EOF
+          cat > "$J/Check.java" <<'EOF'
+          package jp.momopost.letters;
+          import android.app.job.*;
+          import android.os.*;
+          import com.google.firebase.Timestamp;
+          import com.google.firebase.firestore.*;
+          import java.util.*;
+          public class Check extends JobService {
+           final Handler h=new Handler(Looper.getMainLooper());
+           final Map<Integer,JobParameters> runs=new HashMap<>();
+           public boolean onStartJob(JobParameters p){
+            if(!Post.child()||!Post.prefs.contains("sec"))return false;
+            int id=p.getJobId(),session=Post.session;
+            runs.put(id,p);
+            h.postDelayed(()->finish(p,session,null),45000);
+            Post.mail.whereGreaterThan("createdAt",Post.cursor()).orderBy("createdAt",Query.Direction.DESCENDING)
+             .limit(100).get(Source.SERVER).addOnCompleteListener(task->finish(p,session,task.isSuccessful()?task.getResult():null));
+            return true;
+           }
+           void finish(JobParameters p,int session,QuerySnapshot q){
+            if(runs.get(p.getJobId())!=p)return;
+            runs.remove(p.getJobId());
+            try{
+             if(session!=Post.session||!Post.child())return;
+             boolean ok=q!=null;
+             Post.prefs.edit().putLong("checked",System.currentTimeMillis()).putBoolean("ok",ok).apply();
+             if(!ok||!Post.allowed())return;
+             Timestamp newest=Post.cursor();
+             boolean incoming=false;
+             for(DocumentSnapshot d:q){
+              Timestamp t=d.getTimestamp("createdAt");
+              if(t==null||t.compareTo(Post.cursor())<=0)continue;
+              if(t.compareTo(newest)>0)newest=t;
+              if(Config.mother.equals(d.getString("senderUid")))incoming=true;
+             }
+             if(incoming)Post.notifyLetter(this);
+             Post.advance(newest);
+            }catch(RuntimeException e){Post.prefs.edit().putBoolean("ok",false).apply();}
+            finally{jobFinished(p,false);}
+           }
+           public boolean onStopJob(JobParameters p){runs.remove(p.getJobId());return false;}
+          }
+          EOF
+          cat > "$J/Main.java" <<'EOF'
+          package jp.momopost.letters;
+          import android.app.*;
+          import android.content.*;
+          import android.os.*;
+          import android.graphics.drawable.GradientDrawable;
+          import android.text.*;
+          import android.view.*;
+          import android.widget.*;
+          import android.provider.Settings;
+          import com.google.firebase.Timestamp;
+          import com.google.firebase.firestore.*;
+          import java.util.*;
+          import java.text.SimpleDateFormat;
+
+          public class Main extends Activity {
+           static final int INK=0xff543b35,ROSE=0xffa44b58,PAPER=0xfffff9ef,GREEN=0xff376453;
+           LinearLayout root,stack; ScrollView history; TextView status;EditText draft;
+           ListenerRegistration sub; boolean foreground,loaded,busy;
+           int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+           GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+           LinearLayout row(LinearLayout p){LinearLayout r=new LinearLayout(this);r.setGravity(Gravity.CENTER_VERTICAL);p.addView(r,-1,-2);return r;}
+           void flex(View v){v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));}
+           TextView label(LinearLayout p,String s,int size,int color){
+            TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
+            t.setPadding(dp(8),dp(5),dp(8),dp(5));p.addView(t,-2,-2);return t;
+           }
+           TextView key(LinearLayout p,String s,boolean bright,View.OnClickListener listener){
+            TextView b=label(p,s,bright?17:14,bright?0xffffffff:GREEN);
+            b.setGravity(Gravity.CENTER);b.setMinHeight(dp(48));b.setPadding(dp(14),0,dp(14),0);
+            b.setBackground(bg(bright?ROSE:0xffecf1e6,18));b.setOnClickListener(listener);b.setFocusable(true);return b;
+           }
+           EditText input(LinearLayout p,String hint,int type){
+            EditText e=new EditText(this);e.setHint(hint);e.setTextSize(18);e.setTextColor(INK);e.setHintTextColor(0xff886c63);
+            e.setInputType(type);e.setMinHeight(dp(52));e.setPadding(dp(12),dp(9),dp(10),dp(9));e.setBackground(bg(0xffffffff,14));
+            p.addView(e,-1,-2);return e;
+           }
+           void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+           public void onCreate(Bundle b){
+            super.onCreate(b);
+            getWindow().setStatusBarColor(PAPER);getWindow().setNavigationBarColor(PAPER);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(PAPER);
+            root.setPadding(dp(14),dp(8),dp(14),dp(10));setContentView(root);
+            if(Post.child())inbox();else login();
+           }
+           void header(){
+            root.removeAllViews();
+            LinearLayout r=row(root);
+            ImageView cat=new ImageView(this);cat.setImageResource(R.drawable.momo);r.addView(cat,dp(68),dp(68));
+            TextView t=label(r,"もものポスト",24,INK);t.setTypeface(null,1);flex(t);
+            if(Post.child())key(r,"設定",false,v->options());
+            status=label(root,"ゆゆと ママの おてがみ",14,GREEN);
+           }
+           void login(){
+            detach();header();
+            ScrollView sc=new ScrollView(this);root.addView(sc,-1,-1);LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);sc.addView(p);
+            label(p,"ゆゆの アカウントで はいってね",18,INK);
+            EditText email=input(p,"メールアドレス",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+            label(p,"",4,INK);
+            EditText pass=input(p,"パスワード",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);pass.setSaveEnabled(false);
+            label(p,"",6,INK);
+            TextView go=key(p,"ポストを ひらく",true,v->{});
+            go.setOnClickListener(v->{
+             String account=email.getText().toString().trim(),password=pass.getText().toString();
+             if(account.isEmpty()||password.isEmpty()){toast("メールと パスワードを いれてね");return;}
+             go.setEnabled(false);status.setText("つないでいるよ…");
+             Post.auth.signInWithEmailAndPassword(account,password).addOnCompleteListener(task->{
+              if(isDestroyed())return;
+              go.setEnabled(true);pass.setText("");
+              if(!task.isSuccessful()){status.setText("ログインできません。メール・パスワード・通信を確認してね");return;}
+              if(!Post.child()){Post.logout();status.setText("ゆゆの アカウントを つかってね");return;}
+              ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(pass.getWindowToken(),0);
+              inbox();
+             });
+            });
+           }
+           void inbox(){
+            loaded=false;header();status.setText("おてがみを よんでいるよ…");
+            history=new ScrollView(this);history.setBackground(bg(0xfffffdf8,22));history.setPadding(dp(8),dp(8),dp(8),dp(8));
+            stack=new LinearLayout(this);stack.setOrientation(LinearLayout.VERTICAL);history.addView(stack);
+            root.addView(history,new LinearLayout.LayoutParams(-1,0,1));
+            LinearLayout controls=row(root);
+            for(String emoji:new String[]{"💗","🐱","✨","😊"}){TextView b=label(controls,emoji,23,INK);b.setMinHeight(dp(48));b.setGravity(Gravity.CENTER);b.setOnClickListener(v->draft.getText().replace(Math.max(0,Math.min(draft.getSelectionStart(),draft.getSelectionEnd())),Math.max(0,Math.max(draft.getSelectionStart(),draft.getSelectionEnd())),emoji));}
+            key(controls,"よみこむ",false,v->attach());
+            LinearLayout compose=row(root);
+            draft=input(compose,"おてがみを かいてね",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);flex(draft);draft.setMaxLines(4);
+            draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
+            key(compose,"🐾 おくる",true,v->send());
+            if(foreground)attach();
+            if(Build.VERSION.SDK_INT>=33&&!Post.allowed()&&!Post.prefs.getBoolean("asked",false)){
+             Post.prefs.edit().putBoolean("asked",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
+            }
+           }
+           void send(){
+            if(busy||!Post.child())return;
+            String body=draft.getText().toString();if(body.trim().isEmpty())return;
+            if(!loaded){toast("つながるまで まってね");return;}
+            EditText box=draft;busy=true;status.setText("おくっているよ…");
+            Map<String,Object> letter=new HashMap<>();letter.put("senderUid",Config.child);letter.put("text",body.trim());letter.put("createdAt",FieldValue.serverTimestamp());
+            Post.mail.add(letter).addOnCompleteListener(task->{
+             busy=false;if(isDestroyed()||draft!=box||!Post.child())return;
+             if(task.isSuccessful()){if(box.getText().toString().equals(body))box.setText("");status.setText("ママに おくったよ！");}
+             else status.setText("おくれなかったよ。もういちど おくってね");
+            });
+           }
+           int generation;
+           void detach(){generation++;if(sub!=null){sub.remove();sub=null;}}
+           void attach(){
+            detach();int g=generation;
+            sub=Post.mail.orderBy("createdAt",Query.Direction.DESCENDING).limit(100).addSnapshotListener(MetadataChanges.INCLUDE,(snap,error)->{
+             if(g!=generation||!foreground||!Post.child())return;
+             if(error!=null||snap==null){loaded=false;status.setText("つながらないよ。よみこむ を おしてね");return;}
+             if(snap.getMetadata().isFromCache()){status.setText("つないでいるよ…");return;}
+             if(snap.getMetadata().hasPendingWrites())return;
+             List<DocumentSnapshot> list=snap.getDocuments();stack.removeAllViews();
+             Timestamp newest=Post.cursor();
+             SimpleDateFormat fmt=new SimpleDateFormat("M/d  HH:mm",Locale.JAPAN);
+             for(int i=list.size()-1;i>=0;i--){
+              DocumentSnapshot d=list.get(i);String uid=d.getString("senderUid"),body=d.getString("text");
+              Timestamp t=d.getTimestamp("createdAt");boolean mine=Config.child.equals(uid);
+              if(t==null||body==null||(!mine&&!Config.mother.equals(uid)))continue;
+              if(t.compareTo(newest)>0)newest=t;
+              int gravity=mine?Gravity.END:Gravity.START;
+              TextView time=label(stack,(mine?"ゆゆ":"ママ")+"  "+fmt.format(t.toDate()),13,0xff80665c);
+              ((LinearLayout.LayoutParams)time.getLayoutParams()).gravity=gravity;
+              TextView bubble=label(stack,body,19,INK);bubble.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*.77));
+              bubble.setPadding(dp(16),dp(12),dp(16),dp(12));bubble.setLineSpacing(dp(3),1);bubble.setTextIsSelectable(true);
+              bubble.setBackground(bg(mine?0xffe6efd8:0xffffe5df,18));
+              LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)bubble.getLayoutParams();lp.gravity=gravity;lp.bottomMargin=dp(10);
+             }
+             if(list.isEmpty())label(stack,"まだ おてがみは ないよ",17,INK);
+             history.post(()->history.fullScroll(View.FOCUS_DOWN));
+             Post.advance(newest);Post.nm.cancel(Post.NOTICE);loaded=true;
+             boolean scheduled=Post.schedule(this,false);
+             status.setText(!scheduled?"自動チェックの設定を確認してね":!Post.allowed()?"通知は おやすみ中":"● つながっています");
+            });
+           }
+           void options(){
+            long checked=Post.prefs.getLong("checked",0);
+            String last=checked==0?"还没有后台记录":new SimpleDateFormat("M/d HH:mm",Locale.JAPAN).format(new Date(checked))+(Post.prefs.getBoolean("ok",false)?" 成功":" 未成功");
+            String active=Post.jobs.getPendingJob(Post.PERIOD)==null?"等待连接":"已安排";
+            new AlertDialog.Builder(this).setTitle("查信设置 · "+active).setItems(new String[]{
+             "约 1 分钟后试查一次","上次后台查信 · "+last,"系统通知设置","退出柚柚账号"},(dialog,i)->{
+              if(i==0){
+               if(!loaded||!Post.allowed()){toast("请先联网并允许通知");return;}
+               if(Post.schedule(this,true)){toast("已安排试查，请回桌面，再用妈妈账号发信");moveTaskToBack(true);}
+               else toast("未能安排，请检查系统设置");
+              }else if(i==1)toast("后台约每 15 分钟检查，省电时可能延迟");
+              else if(i==2)startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
+              else new AlertDialog.Builder(this).setMessage("退出后将停止查信，确定吗？").setNegativeButton("取消",null).setPositiveButton("退出",(x,y)->{detach();Post.logout();login();}).show();
+            }).setNegativeButton("关闭",null).show();
+           }
+           protected void onResume(){super.onResume();foreground=true;if(Post.child()&&history!=null)attach();}
+           protected void onPause(){foreground=false;detach();super.onPause();}
+          }
+          EOF
+          gradle --no-daemon assembleDebug
+          mkdir -p "$W/out"
+          APK="$W/out/yuyu-post-trial.apk"
+          cp "$(find build/outputs/apk/debug -name '*.apk' -print -quit)" "$APK"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/apksigner" verify --verbose "$APK"
+          "$BT/aapt2" dump permissions "$APK" | tee permissions.txt
+          if grep -Eq 'READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_CONTACTS' permissions.txt; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yuyu-post-trial
+          path: ${{ runner.temp }}/yuyu-poll/out/yuyu-post-trial.apk
+          if-no-files-found: error
+          retention-days: 7
