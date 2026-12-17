@@ -112,10 +112,101 @@ main[data-thread=father] #subtitle{color:#718e6b}
 @media(max-height:550px){.recipient{min-height:31px;font-size:12px;padding:4px 6px}.recipient-icon{font-size:15px}}
 main[data-android-writing=true] #recipients{display:none!important}
 body.papa-mail main{min-height:0}
+/* Post v2: the approved letterpaper design, with one chronological history. */
+:root{
+ --paper:#fff9ee;--paper2:#fffcf5;--ink:#634b3e;--soft:#9b8270;
+ --stripe1:#dda5a8;--stripe2:#aebfa5;--header-band:#ecc1bc;--ribbon:#f4d5c8;
+ --accent:#bb7675;--accent-dark:#985e5a;--line:#dbc1aa;
+ --incoming:#fff9ed;--mine:#edf1dc;--mine-border:#d5dfc1;
+ --fresh:#fff0e7;--fresh-border:#d99b98;--fresh-shadow:#eac4be;--stamp:#ce8987;
+ --toe1:#efb7c0;--toe2:#db949f;--toe-border:#ce8a95;--paw1:#fff1e3;--paw2:#f5d3c2;--pawedge:#d3a392;
+}
+body.papa-mail{
+ --paper:#fbf8ef;--paper2:#fffdf6;--ink:#4a4b4b;--soft:#7e8582;
+ --stripe1:#8ba5b5;--stripe2:#dbbc69;--header-band:#617b90;--ribbon:#dce6d0;
+ --accent:#708b9d;--accent-dark:#526d80;--line:#c6d2cf;
+ --incoming:#fdfaf1;--mine:#e7eff3;--mine-border:#c9dbe1;
+ --fresh:#fff8e5;--fresh-border:#cba457;--fresh-shadow:#e5d0a2;--stamp:#b69041;
+ --toe1:#b1cbdc;--toe2:#80a4bb;--toe-border:#7195ae;--paw1:#f0f6f6;--paw2:#d3e4ed;--pawedge:#9cb4c1;
+}
+body{background:var(--paper);color:var(--ink)}
+main{position:relative;border-top:5px solid var(--header-band);padding-top:7px;gap:7px}
+body.papa-mail main{border-top:7px solid var(--header-band);box-shadow:inset 0 2px 0 #e5c47c}
+header{padding:3px 6px 0;min-height:88px;gap:6px}
+h1{color:var(--ink);font-size:clamp(22px,6.1vw,32px);font-weight:850;letter-spacing:.01em;margin-bottom:8px;white-space:nowrap}
+h1::before{content:"≋";display:inline-block;margin-right:7px;color:var(--accent);font-size:.83em;font-weight:600;vertical-align:1px}
+#subtitle{display:inline-block;max-width:100%;font-size:clamp(12px,3.3vw,14px);font-weight:700;letter-spacing:.055em;color:var(--ink)!important;background:var(--ribbon);padding:4px 12px;clip-path:polygon(0 0,100% 0,97% 50%,100% 100%,0 100%,3% 50%);white-space:nowrap}
+#mail-cat{height:89px;width:clamp(62px,22vw,100px);filter:none;object-fit:contain}
+#status{color:var(--soft);padding:1px 8px;font-size:12px}
+#status[data-connected=true]{color:#758968}
+#history{background:linear-gradient(var(--paper2),var(--paper2)) padding-box,repeating-linear-gradient(125deg,var(--stripe1) 0 6px,var(--paper) 6px 15px,var(--stripe2) 15px 21px,var(--paper) 21px 30px) border-box!important;border-width:5px;border-radius:20px;padding:13px 10px;gap:15px;min-height:0;box-shadow:0 3px 9px #8c73520c}
+#history>*{flex-shrink:0}
+.date{color:var(--soft)}
+.message{gap:7px;max-width:94%}
+.message .avatar{height:33px;width:33px;border:1px solid var(--line);border-radius:10px;color:var(--stamp);background:#fff9ed;line-height:1;font-size:21px;font-weight:700}
+.message .avatar[data-person=child]{color:#c88489;background:#fff0e7}
+.message .avatar[data-person=mother]{color:#d1898b;background:#fff1ee}
+.message .avatar[data-person=father]{color:#b58e3b;background:#fff5d9}
+.name,.mine .name{color:var(--soft);font-size:12px;letter-spacing:.015em;margin:0 3px 4px}
+.bubble{font-size:16px;font-weight:600;line-height:1.62;background:var(--incoming);border-color:var(--line);color:var(--ink);box-shadow:0 2px 0 #8b73550a;padding:9px 12px}
+.mine .bubble{color:var(--ink);background:var(--mine);border-color:var(--mine-border)}
+.new-divider{color:var(--accent-dark);font-size:12px;font-weight:700;margin:6px 2px}
+.new-divider::before,.new-divider::after{background:var(--fresh-border)}
+.message.fresh{width:100%;max-width:100%;align-items:center;padding:12px 10px;gap:10px;background:var(--fresh);border:1.5px solid var(--fresh-border);border-radius:16px;box-shadow:0 2px 0 var(--fresh-shadow);position:relative;isolation:isolate}
+.message.fresh::after{content:"☆";color:#bb8e3e;position:absolute;top:4px;right:7px;font-size:20px;line-height:1;pointer-events:none}
+.message.fresh .avatar{width:39px;height:43px;border:2px dotted var(--stamp);border-radius:5px;background:var(--paper2);color:var(--stamp);font-size:23px;box-shadow:0 0 0 2px var(--fresh),0 0 0 3px #d9bea777;transform:rotate(-4deg)}
+.message.fresh .message-content{flex:1}
+.message.fresh .name{color:var(--accent-dark);padding-right:12px;font-weight:650}
+.message.fresh .bubble{padding:0;background:transparent;color:var(--ink);border:0;box-shadow:none;font-weight:650}
+.message.fresh .bubble::after{content:none}
+.write{border-color:var(--line);background:var(--paper2);box-shadow:none}
+.write:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--ribbon)}
+#text::placeholder{color:var(--soft)}
+.quick button{background:var(--paper);border-color:var(--line);border-radius:10px}
+#count,#account,#logout{color:var(--soft)}
+#send{color:var(--accent-dark)}
+.paw-button{background:linear-gradient(145deg,var(--paw1),var(--paw2));border-color:var(--pawedge);box-shadow:0 4px 0 var(--pawedge),0 6px 9px #816a5330,inset 0 2px 2px #fff}
+.toe,.pad{background:linear-gradient(155deg,var(--toe1),var(--toe2));border-color:var(--toe-border);box-shadow:inset 0 1.5px 1px #ffffff88}
+#send:not(:disabled):active .paw-button{box-shadow:0 1px 0 var(--pawedge),inset 0 2px 2px #fff}
+#login,#login input{background:var(--paper2);border-color:var(--line)}
+#login-button,#refresh{background:var(--ribbon);border-color:var(--accent);color:var(--ink)}
+@media(min-width:600px) and (min-height:601px){
+ main{padding-top:11px;gap:10px}
+ header{min-height:111px}
+ #mail-cat{height:112px;width:130px}
+ h1{font-size:35px}
+ #subtitle{font-size:17px;padding:5px 16px}
+ #status{font-size:14px}
+ #history{padding:19px 18px;gap:19px;border-width:6px}
+ .message{max-width:85%;gap:11px}
+ .message .avatar{width:44px;height:44px;font-size:25px}
+ .name,.mine .name,.new-divider{font-size:14px}
+ .bubble{font-size:clamp(18px,2.5vw,21px);padding:13px 17px}
+ .message.fresh{padding:17px 18px;gap:17px;max-width:100%}
+ .message.fresh .avatar{width:53px;height:56px;font-size:29px}
+ .message.fresh::after{font-size:23px;top:7px;right:10px}
+}
+@media(max-height:600px){
+ main{border-top-width:3px!important;gap:5px}
+ header{min-height:54px}
+ #mail-cat{width:58px;height:58px}
+ h1{margin-bottom:3px;font-size:21px}
+ #subtitle{font-size:11px;padding:2px 8px}
+ #status{font-size:11px}
+ #history{gap:10px;padding:8px}
+ .bubble{padding:7px 10px}
+}
+@media(max-width:350px){h1::before{display:none}#subtitle{letter-spacing:0;padding:3px 8px}#mail-cat{width:65px}.message.fresh{gap:8px;padding:9px 8px}.message.fresh .avatar{width:33px;height:37px}}
+main[data-android-writing=true]{border-top-width:0!important}
+main[data-android-writing=true] h1::before{display:none}
+main[data-android-writing=true] #subtitle{padding:1px 7px;font-size:11px}
+main[data-android-writing=true] #history{padding:7px 8px;gap:9px}
+@media(prefers-reduced-motion:reduce){.fresh-arrival{animation:none}}
+
 </style></head><body><main>
 <header><div class="head-copy"><h1>もものポスト</h1><p id="subtitle">ゆゆと ママの おてがみ</p></div><button id="read-mode" type="button" aria-label="キーボードを とじて おてがみを よむ">よむ ↗</button><img id="mail-cat" alt="モモ" width="100" height="108"></header>
 <div id="standalone" hidden><button data-role="child">ゆゆ</button><button data-role="mother">ママ</button></div>
-<nav id="recipients" aria-label="おてがみの あいて" hidden><button class="recipient" id="thread-mother" type="button" data-thread="mother" aria-pressed="true"><span class="recipient-icon" aria-hidden="true">🌷</span>ママ<span class="recipient-badge" id="thread-mother-badge" hidden></span></button><button class="recipient" id="thread-father" type="button" data-thread="father" aria-pressed="false"><span class="recipient-icon" aria-hidden="true">🌱</span>パパ<span class="recipient-badge" id="thread-father-badge" hidden></span></button></nav><div id="status" role="status">よみこみ中…</div><button id="refresh" type="button" hidden>もういちど つなぐ</button>
+<nav id="recipients" hidden></nav><div id="status" role="status">よみこみ中…</div><button id="refresh" type="button" hidden>もういちど つなぐ</button>
 <form id="login" hidden><p id="login-lead">ママと いっしょに ログインしてね。</p><label>メールアドレス<input id="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required></label><label>パスワード<input id="password" type="password" autocomplete="current-password" required></label><button id="login-button">ログイン</button></form>
 <div id="history" hidden role="log" aria-label="おてがみ" aria-live="polite"></div>
 <form id="composer" hidden><div class="write"><textarea id="text" maxlength="500" rows="2" placeholder="おてがみを かいてね…" aria-label="おてがみ"></textarea><div class="quick"><button type="button" aria-label="ハート">💗</button><button type="button" aria-label="ねこ">🐱</button><button type="button" aria-label="きらきら">✨</button><button type="button" aria-label="にこにこ">😊</button><span id="count">0/500</span></div></div><button id="send" type="submit" aria-label="おてがみを おくる"><span class="paw-button" aria-hidden="true"><span class="paw"><i class="toe"></i><i class="toe"></i><i class="toe"></i><i class="toe"></i><i class="pad"></i></span></span>おくる</button></form>
@@ -126,7 +217,7 @@ const $=id=>document.getElementById(id);
 const standalonePapa=false;
 const role=standalonePapa?'father':new URLSearchParams(location.search).get('role')==='child'?'child':'mother';
 const names={child:'ゆゆ',mother:'ママ',father:'パパ'};
-const uids={child:'geroWq6UzbMmQvddHJua8A5Az0s2',mother:'oUD78yllHtO80IuHQxnJL9ztGV82',father:'__PAPA_UID__'};
+const uids={child:'geroWq6UzbMmQvddHJua8A5Az0s2',mother:'oUD78yllHtO80IuHQxnJL9ztGV82',father:'5j3xmR5MmtMmmMLTfQezXIXwxJa2'};
 const config={
   apiKey:"AIzaSyCqeXwuLhmJ5eHwZui5wG8WDlHMRUqocnw",
   authDomain:"momo-mail-68125.firebaseapp.com",
@@ -144,7 +235,7 @@ const threadDefs={
  mother:{collection:'momoPrivateMail',partner:role==='child'?'mother':'child',members:[uids.child,uids.mother]},
  father:{collection:'momoPapaMail',partner:role==='child'?'father':'child',members:[uids.child,uids.father]}
 };
-const keys=role==='child'?['mother','father']:[role==='father'?'father':'mother'];
+const keys=[role==='father'?'father':'mother'];
 const threads=Object.fromEntries(keys.map(key=>{
  // The existing mother–child read markers remain unchanged.
  const readKey=key==='mother'?'momo-firebase-mail-read-v1-'+role:'momo-firebase-mail-read-v1-'+role+'-father';
@@ -157,7 +248,7 @@ $('who').textContent=names[role]+' の ポスト';
 $('subtitle').textContent='ゆゆと '+(current==='father'?'パパ':'ママ')+'の おてがみ';
 if(parent===window&&!standalonePapa){
  $('standalone').hidden=false;
- document.querySelectorAll('[data-role]').forEach(b=>{b.setAttribute('aria-current',String(b.dataset.role===role));b.onclick=()=>{location.search='?v=family1&role='+b.dataset.role;}});
+ document.querySelectorAll('[data-role]').forEach(b=>{b.setAttribute('aria-current',String(b.dataset.role===role));b.onclick=()=>{location.search='?v=family2&role='+b.dataset.role;}});
 }
 if(standalonePapa)$('login-lead').textContent='パパの アカウントで ログインしてね。';
 const status=t=>{const ok=t.startsWith('🟢');$('status').dataset.connected=String(ok);$('status').textContent=ok?'つながっています':t;};
@@ -217,7 +308,7 @@ function render(force=false){
   const wrap=document.createElement('div');wrap.className='message'+(mine?' mine':'')+(m.pending?' pending':'')+(fresh?' fresh':'');
   if(fresh&&!t.animated.has(m.id)){wrap.classList.add('fresh-arrival');t.animated.add(m.id)}
   const who=senderRole(m.senderUid);
-  const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=names[who]||'';
+  const avatar=document.createElement('div');avatar.className='avatar';avatar.dataset.person=who;avatar.textContent=who==='mother'?'♥':who==='father'?'♛':'✿';
   avatar.setAttribute('aria-hidden','true');
   const content=document.createElement('div');content.className='message-content';
   const name=document.createElement('div');name.className='name';
@@ -286,7 +377,7 @@ function subscribe(t,user){
 function start(user){
  stop();activeUid=user.uid;
  $('login').hidden=true;$('account').hidden=false;$('history').hidden=false;$('composer').hidden=false;$('refresh').hidden=true;
- $('recipients').hidden=role!=='child';
+ $('recipients').hidden=true;
  render(true);threadStatus();controls();
  for(const key of keys)subscribe(threads[key],user);
 }
@@ -335,7 +426,7 @@ window.addEventListener('message',e=>{
   if(visible)$('history').scrollTop=$('history').scrollHeight;
  }
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render(true);updateUnread()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&parent===window){for(const t of Object.values(threads)){t.fresh.clear();t.animated.clear();t.signature=''}}if(!document.hidden)render(true);updateUnread()});
 window.addEventListener('pageshow',updateUnread);
 window.addEventListener('offline',()=>{for(const t of Object.values(threads))t.connected=false;controls();if(activeUid)status('🟡 インターネットに つながっていません。')});
 window.addEventListener('online',()=>{if(activeUid)status('🟡 つなぎなおしています…')});
