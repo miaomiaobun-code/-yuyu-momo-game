@@ -1,4 +1,4 @@
-name: Yuyu mailbox trial
+name: Yuyu mailbox family
 "on":
   workflow_dispatch:
 permissions:
@@ -33,9 +33,9 @@ jobs:
               if not v: raise ValueError(k)
               return v[1]
           data={k:field(k) for k in ['apiKey','projectId','appId']}
-          for key in ['child','mother']:
+          for key in ['child','mother','father']:
               data[key]=re.search(r"""\b"""+key+r"""\s*:\s*['"]([A-Za-z0-9_-]{28})['"]""",s)[1]
-          assert data['projectId']=='momo-mail-68125' and data['child']!=data['mother']
+          assert data['projectId']=='momo-mail-68125' and len({data['child'],data['mother'],data['father']})==3
           pathlib.Path(sys.argv[1]+'/src/main/java/jp/momopost/letters/Config.java').write_text('package jp.momopost.letters; final class Config {'+''.join('static final String '+k+'="'+v+'";' for k,v in data.items())+'}')
           PY
           cd "$W"
@@ -54,8 +54,8 @@ jobs:
                   applicationId 'jp.momopost.letters'
                   minSdk 26
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0-trial'
+                  versionCode 2
+                  versionName '1.1-family'
               }
               buildTypes { debug { debuggable false } }
               compileOptions {
@@ -106,7 +106,7 @@ jobs:
            static final int PERIOD=10, QUICK=11, NOTICE=12;
            static final String CHANNEL="letter";
            static FirebaseAuth auth;
-           static CollectionReference mail;
+           static CollectionReference mail,papa;
            static SharedPreferences prefs;
            static NotificationManager nm;
            static JobScheduler jobs;
@@ -119,7 +119,7 @@ jobs:
             auth=FirebaseAuth.getInstance(app);
             FirebaseFirestore db=FirebaseFirestore.getInstance(app);
             db.setFirestoreSettings(new FirebaseFirestoreSettings.Builder().setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build());
-            mail=db.collection("momoPrivateMail");
+            mail=db.collection("momoPrivateMail");papa=db.collection("momoPapaMail");
             prefs=getSharedPreferences("checks",MODE_PRIVATE);
             nm=getSystemService(NotificationManager.class);
             jobs=getSystemService(JobScheduler.class);
@@ -129,7 +129,7 @@ jobs:
            static boolean child(){FirebaseUser u=auth.getCurrentUser();return u!=null&&Config.child.equals(u.getUid());}
            static boolean allowed(){return nm.areNotificationsEnabled()&&nm.getNotificationChannel(CHANNEL).getImportance()!=0;}
            static boolean schedule(Context c,boolean quick){
-            if(!child()||!prefs.contains("sec"))return false;
+            if(!child()||(!ready(false)&&!ready(true)))return false;
             if(!quick&&jobs.getPendingJob(PERIOD)!=null)return true;
             JobInfo.Builder b=new JobInfo.Builder(quick?QUICK:PERIOD,new ComponentName(c,Check.class))
               .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY);
@@ -137,21 +137,31 @@ jobs:
             else b.setPeriodic(15*60*1000L).setPersisted(true);
             try{return jobs.schedule(b.build())==JobScheduler.RESULT_SUCCESS;}catch(RuntimeException e){return false;}
            }
-           static Timestamp cursor(){return new Timestamp(prefs.getLong("sec",0),prefs.getInt("nano",0));}
-           static void advance(Timestamp time){
-            if(!prefs.contains("sec")||time.compareTo(cursor())>0)
-              prefs.edit().putLong("sec",time.getSeconds()).putInt("nano",time.getNanoseconds()).apply();
+           static CollectionReference box(boolean dad){return dad?papa:mail;}
+           static String name(boolean dad){return dad?"パパ":"ママ";}
+           static String key(boolean dad){return dad?"dad_":"";}
+           static boolean ready(boolean dad){return prefs.contains(key(dad)+"sec");}
+           static Timestamp cursor(boolean dad){
+            String k=key(dad);
+            return new Timestamp(prefs.getLong(k+"sec",0),prefs.getInt(k+"nano",0));
            }
+           static void advance(boolean dad,Timestamp time){
+            String k=key(dad);
+            if(!ready(dad)||time.compareTo(cursor(dad))>0)
+             prefs.edit().putLong(k+"sec",time.getSeconds()).putInt(k+"nano",time.getNanoseconds()).apply();
+           }
+           static boolean fromParent(boolean dad,String uid){return (dad?Config.father:Config.mother).equals(uid);}
+           static int notice(boolean dad){return dad?NOTICE+1:NOTICE;}
            static void logout(){
-            session++;jobs.cancelAll();nm.cancel(NOTICE);prefs.edit().clear().apply();auth.signOut();
+            session++;jobs.cancelAll();nm.cancel(NOTICE);nm.cancel(NOTICE+1);prefs.edit().clear().apply();auth.signOut();
            }
-           static void notifyLetter(Context context){
-            PendingIntent open=PendingIntent.getActivity(context,0,new Intent(context,Main.class)
+           static void notifyLetter(Context context,boolean dad){
+            PendingIntent open=PendingIntent.getActivity(context,notice(dad),new Intent(context,Main.class).putExtra("dad",dad)
              .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n=new Notification.Builder(context,CHANNEL).setSmallIcon(R.drawable.letter)
-             .setContentTitle("ゆゆへ　おてがみだよ！").setContentText("ママから とどいたよ 🐾")
+             .setContentTitle("ゆゆへ　おてがみだよ！").setContentText(name(dad)+"から とどいたよ 🐾")
              .setVisibility(Notification.VISIBILITY_PRIVATE).setNumber(1).setAutoCancel(false).setContentIntent(open).build();
-            nm.notify(NOTICE,n);
+            nm.notify(notice(dad),n);
            }
           }
           EOF
@@ -164,36 +174,51 @@ jobs:
           import java.util.*;
           public class Check extends JobService {
            final Handler h=new Handler(Looper.getMainLooper());
-           final Map<Integer,JobParameters> runs=new HashMap<>();
-           public boolean onStartJob(JobParameters p){
-            if(!Post.child()||!Post.prefs.contains("sec"))return false;
-            int id=p.getJobId(),session=Post.session;
-            runs.put(id,p);
-            h.postDelayed(()->finish(p,session,null),45000);
-            Post.mail.whereGreaterThan("createdAt",Post.cursor()).orderBy("createdAt",Query.Direction.DESCENDING)
-             .limit(100).get(Source.SERVER).addOnCompleteListener(task->finish(p,session,task.isSuccessful()?task.getResult():null));
-            return true;
+           final Map<Integer,Run> runs=new HashMap<>();
+           final class Run{
+            final JobParameters p;
+            final int session=Post.session;
+            int count;
+            Run(JobParameters params){p=params;}
+            boolean live(){return runs.get(p.getJobId())==this&&session==Post.session&&Post.child();}
+            void done(boolean dad,boolean ok){
+             Post.prefs.edit().putBoolean(Post.key(dad)+"ok",ok).putLong(Post.key(dad)+"checked",System.currentTimeMillis()).apply();
+             if(++count==2)end();
+            }
+            void end(){
+             if(runs.get(p.getJobId())!=this)return;
+             runs.remove(p.getJobId());jobFinished(p,false);
+            }
+            void check(boolean dad){
+             boolean baseline=!Post.ready(dad);
+             Query query=Post.box(dad).orderBy("createdAt",Query.Direction.DESCENDING);
+             if(!baseline)query=query.whereGreaterThan("createdAt",Post.cursor(dad));
+             query.limit(baseline?1:100).get(Source.SERVER).addOnCompleteListener(task->{
+              if(!live()){end();return;}
+              boolean ok=false;
+              try{
+               if(!task.isSuccessful()||!Post.allowed())return;
+               QuerySnapshot snap=task.getResult();
+               if(snap.getMetadata().hasPendingWrites())return;
+               Timestamp prev=Post.cursor(dad),newest=prev;
+               boolean incoming=false;
+               for(DocumentSnapshot d:snap){
+                Timestamp time=d.getTimestamp("createdAt");
+                if(time==null||time.compareTo(prev)<=0)continue;
+                if(time.compareTo(newest)>0)newest=time;
+                if(Post.fromParent(dad,d.getString("senderUid")))incoming=true;
+               }
+               if(!baseline&&incoming)Post.notifyLetter(Check.this,dad);
+               Post.advance(dad,newest);ok=true;
+              }catch(RuntimeException ignored){}finally{done(dad,ok);}
+             });
+            }
            }
-           void finish(JobParameters p,int session,QuerySnapshot q){
-            if(runs.get(p.getJobId())!=p)return;
-            runs.remove(p.getJobId());
-            try{
-             if(session!=Post.session||!Post.child())return;
-             boolean ok=q!=null;
-             Post.prefs.edit().putLong("checked",System.currentTimeMillis()).putBoolean("ok",ok).apply();
-             if(!ok||!Post.allowed())return;
-             Timestamp newest=Post.cursor();
-             boolean incoming=false;
-             for(DocumentSnapshot d:q){
-              Timestamp t=d.getTimestamp("createdAt");
-              if(t==null||t.compareTo(Post.cursor())<=0)continue;
-              if(t.compareTo(newest)>0)newest=t;
-              if(Config.mother.equals(d.getString("senderUid")))incoming=true;
-             }
-             if(incoming)Post.notifyLetter(this);
-             Post.advance(newest);
-            }catch(RuntimeException e){Post.prefs.edit().putBoolean("ok",false).apply();}
-            finally{jobFinished(p,false);}
+           public boolean onStartJob(JobParameters p){
+            if(!Post.child()||!Post.allowed())return false;
+            Run r=new Run(p);runs.put(p.getJobId(),r);
+            h.postDelayed(()->r.end(),45000);
+            r.check(false);r.check(true);return true;
            }
            public boolean onStopJob(JobParameters p){runs.remove(p.getJobId());return false;}
           }
@@ -216,6 +241,9 @@ jobs:
           public class Main extends Activity {
            static final int INK=0xff543b35,ROSE=0xffa44b58,PAPER=0xfffff9ef,GREEN=0xff376453;
            LinearLayout root,stack; ScrollView history; TextView status;EditText draft;
+           boolean dad;
+           final String[] drafts={"",""};
+           TextView momTab,dadTab;
            ListenerRegistration sub; boolean foreground,loaded,busy;
            int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
            GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -242,7 +270,7 @@ jobs:
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
             root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(PAPER);
             root.setPadding(dp(14),dp(8),dp(14),dp(10));setContentView(root);
-            if(Post.child())inbox();else login();
+            dad=getIntent().getBooleanExtra("dad",false);if(Post.child())inbox();else login();
            }
            void header(){
             root.removeAllViews();
@@ -250,7 +278,7 @@ jobs:
             ImageView cat=new ImageView(this);cat.setImageResource(R.drawable.momo);r.addView(cat,dp(68),dp(68));
             TextView t=label(r,"もものポスト",24,INK);t.setTypeface(null,1);flex(t);
             if(Post.child())key(r,"設定",false,v->options());
-            status=label(root,"ゆゆと ママの おてがみ",14,GREEN);
+            status=label(root,"ゆゆの おてがみ",14,GREEN);
            }
            void login(){
             detach();header();
@@ -275,8 +303,43 @@ jobs:
              });
             });
            }
+
+           protected void onNewIntent(Intent intent){
+            super.onNewIntent(intent);setIntent(intent);
+            if(intent.hasExtra("dad")&&Post.child()&&history!=null)select(intent.getBooleanExtra("dad",false));
+           }
+           void tabs(){
+            momTab.setBackground(bg(!dad?0xffffcada:0xfffff5f7,15));
+            dadTab.setBackground(bg(dad?0xffbadfff:0xffeef7ff,15));
+            momTab.setTextColor(0xff87354c);dadTab.setTextColor(0xff265884);
+            momTab.setSelected(!dad);dadTab.setSelected(dad);
+            draft.setHint(Post.name(dad)+"に おてがみを かいてね");
+           }
+           void select(boolean next){
+            if(busy){toast("おくっているよ…");return;}
+            if(next==dad)return;
+            drafts[dad?1:0]=draft.getText().toString();
+            detach();dad=next;loaded=false;stack.removeAllViews();
+            draft.setText(drafts[dad?1:0]);draft.setSelection(draft.length());tabs();
+            status.setText("おてがみを よんでいるよ…");
+            if(foreground)attach();
+           }
+           void prepare(boolean other){
+            if(Post.ready(other))return;
+            int session=Post.session;
+            Post.box(other).orderBy("createdAt",Query.Direction.DESCENDING).limit(1).get(Source.SERVER).addOnCompleteListener(task->{
+             if(session!=Post.session||!Post.child()||Post.ready(other)||!task.isSuccessful())return;
+             QuerySnapshot snap=task.getResult();if(snap.getMetadata().hasPendingWrites())return;
+             Timestamp t=snap.isEmpty()?new Timestamp(0,0):snap.getDocuments().get(0).getTimestamp("createdAt");
+             if(t!=null){Post.advance(other,t);Post.schedule(getApplicationContext(),false);}
+            });
+           }
            void inbox(){
             loaded=false;header();status.setText("おてがみを よんでいるよ…");
+            LinearLayout tabsRow=row(root);
+            momTab=key(tabsRow,"ママ",false,v->select(false));flex(momTab);
+            tabsRow.addView(new View(this),dp(10),1);
+            dadTab=key(tabsRow,"パパ",false,v->select(true));flex(dadTab);
             history=new ScrollView(this);history.setBackground(bg(0xfffffdf8,22));history.setPadding(dp(8),dp(8),dp(8),dp(8));
             stack=new LinearLayout(this);stack.setOrientation(LinearLayout.VERTICAL);history.addView(stack);
             root.addView(history,new LinearLayout.LayoutParams(-1,0,1));
@@ -286,7 +349,7 @@ jobs:
             LinearLayout compose=row(root);
             draft=input(compose,"おてがみを かいてね",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);flex(draft);draft.setMaxLines(4);
             draft.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
-            key(compose,"🐾 おくる",true,v->send());
+            key(compose,"🐾 おくる",true,v->send());tabs();
             if(foreground)attach();
             if(Build.VERSION.SDK_INT>=33&&!Post.allowed()&&!Post.prefs.getBoolean("asked",false)){
              Post.prefs.edit().putBoolean("asked",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
@@ -298,9 +361,9 @@ jobs:
             if(!loaded){toast("つながるまで まってね");return;}
             EditText box=draft;busy=true;status.setText("おくっているよ…");
             Map<String,Object> letter=new HashMap<>();letter.put("senderUid",Config.child);letter.put("text",body.trim());letter.put("createdAt",FieldValue.serverTimestamp());
-            Post.mail.add(letter).addOnCompleteListener(task->{
+            Post.box(dad).add(letter).addOnCompleteListener(task->{
              busy=false;if(isDestroyed()||draft!=box||!Post.child())return;
-             if(task.isSuccessful()){if(box.getText().toString().equals(body))box.setText("");status.setText("ママに おくったよ！");}
+             if(task.isSuccessful()){if(box.getText().toString().equals(body))box.setText("");status.setText(Post.name(dad)+"に おくったよ！");}
              else status.setText("おくれなかったよ。もういちど おくってね");
             });
            }
@@ -308,47 +371,52 @@ jobs:
            void detach(){generation++;if(sub!=null){sub.remove();sub=null;}}
            void attach(){
             detach();int g=generation;
-            sub=Post.mail.orderBy("createdAt",Query.Direction.DESCENDING).limit(100).addSnapshotListener(MetadataChanges.INCLUDE,(snap,error)->{
+            prepare(!dad);sub=Post.box(dad).orderBy("createdAt",Query.Direction.DESCENDING).limit(100).addSnapshotListener(MetadataChanges.INCLUDE,(snap,error)->{
              if(g!=generation||!foreground||!Post.child())return;
              if(error!=null||snap==null){loaded=false;status.setText("つながらないよ。よみこむ を おしてね");return;}
              if(snap.getMetadata().isFromCache()){status.setText("つないでいるよ…");return;}
              if(snap.getMetadata().hasPendingWrites())return;
              List<DocumentSnapshot> list=snap.getDocuments();stack.removeAllViews();
-             Timestamp newest=Post.cursor();
+             Timestamp newest=Post.cursor(dad);
              SimpleDateFormat fmt=new SimpleDateFormat("M/d  HH:mm",Locale.JAPAN);
              for(int i=list.size()-1;i>=0;i--){
               DocumentSnapshot d=list.get(i);String uid=d.getString("senderUid"),body=d.getString("text");
               Timestamp t=d.getTimestamp("createdAt");boolean mine=Config.child.equals(uid);
-              if(t==null||body==null||(!mine&&!Config.mother.equals(uid)))continue;
+              if(t==null||body==null||(!mine&&!Post.fromParent(dad,uid)))continue;
               if(t.compareTo(newest)>0)newest=t;
               int gravity=mine?Gravity.END:Gravity.START;
-              TextView time=label(stack,(mine?"ゆゆ":"ママ")+"  "+fmt.format(t.toDate()),13,0xff80665c);
+              TextView time=label(stack,(mine?"ゆゆ":Post.name(dad))+"  "+fmt.format(t.toDate()),13,0xff80665c);
               ((LinearLayout.LayoutParams)time.getLayoutParams()).gravity=gravity;
               TextView bubble=label(stack,body,19,INK);bubble.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*.77));
               bubble.setPadding(dp(16),dp(12),dp(16),dp(12));bubble.setLineSpacing(dp(3),1);bubble.setTextIsSelectable(true);
-              bubble.setBackground(bg(mine?0xffe6efd8:0xffffe5df,18));
+              bubble.setBackground(bg(mine?0xffe6efd8:(dad?0xffdfedff:0xffffe5df),18));
               LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)bubble.getLayoutParams();lp.gravity=gravity;lp.bottomMargin=dp(10);
              }
              if(list.isEmpty())label(stack,"まだ おてがみは ないよ",17,INK);
              history.post(()->history.fullScroll(View.FOCUS_DOWN));
-             Post.advance(newest);Post.nm.cancel(Post.NOTICE);loaded=true;
+             Post.advance(dad,newest);Post.nm.cancel(Post.notice(dad));loaded=true;
              boolean scheduled=Post.schedule(this,false);
              status.setText(!scheduled?"自動チェックの設定を確認してね":!Post.allowed()?"通知は おやすみ中":"● つながっています");
             });
            }
+           String last(boolean d){
+            String k=Post.key(d);
+            if(!Post.ready(d))return "请先打开该信箱联网";
+            long checked=Post.prefs.getLong(k+"checked",0);
+            return checked==0?"已准备好":new SimpleDateFormat("M/d HH:mm",Locale.JAPAN).format(new Date(checked))+(Post.prefs.getBoolean(k+"ok",false)?" 成功":" 未成功");
+           }
            void options(){
-            long checked=Post.prefs.getLong("checked",0);
-            String last=checked==0?"还没有后台记录":new SimpleDateFormat("M/d HH:mm",Locale.JAPAN).format(new Date(checked))+(Post.prefs.getBoolean("ok",false)?" 成功":" 未成功");
+            String last="ママ "+last(false)+"\nパパ "+last(true);
             String active=Post.jobs.getPendingJob(Post.PERIOD)==null?"等待连接":"已安排";
             new AlertDialog.Builder(this).setTitle("查信设置 · "+active).setItems(new String[]{
-             "约 1 分钟后试查一次","上次后台查信 · "+last,"系统通知设置","退出柚柚账号"},(dialog,i)->{
+             "约 1 分钟后试查一次","上次后台查信 · 点此查看","系统通知设置","退出柚柚账号"},(dialog,i)->{
               if(i==0){
                if(!loaded||!Post.allowed()){toast("请先联网并允许通知");return;}
-               if(Post.schedule(this,true)){toast("已安排试查，请回桌面，再用妈妈账号发信");moveTaskToBack(true);}
+               if(Post.schedule(this,true)){toast("已安排试查，请回桌面，再用爸爸或妈妈账号发信");moveTaskToBack(true);}
                else toast("未能安排，请检查系统设置");
-              }else if(i==1)toast("后台约每 15 分钟检查，省电时可能延迟");
+              }else if(i==1)new AlertDialog.Builder(this).setMessage(last+"\n约每 15 分钟检查，省电时可能延迟").setPositiveButton("关闭",null).show();
               else if(i==2)startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
-              else new AlertDialog.Builder(this).setMessage("退出后将停止查信，确定吗？").setNegativeButton("取消",null).setPositiveButton("退出",(x,y)->{detach();Post.logout();login();}).show();
+              else new AlertDialog.Builder(this).setMessage("退出后将停止查信，确定吗？").setNegativeButton("取消",null).setPositiveButton("退出",(x,y)->{detach();Post.logout();history=null;drafts[0]=drafts[1]="";dad=false;login();}).show();
             }).setNegativeButton("关闭",null).show();
            }
            protected void onResume(){super.onResume();foreground=true;if(Post.child()&&history!=null)attach();}
