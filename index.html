@@ -1465,6 +1465,7 @@ button:active:enabled{transform:translateY(2px);box-shadow:none}
 .choices[data-vocabulary]{grid-template-columns:1fr;max-width:440px;margin-inline:auto}
 .choices[data-vocabulary] .choice{min-height:40px;padding:3px 8px;font-size:clamp(14px,4.15vw,19px);line-height:1.32}
 .choices[data-pair]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#instruction .winter-later{display:inline-block;margin-left:10px;padding:5px 8px;font-size:13px;border-radius:10px;border:1px solid #bda58e;color:#73563e;background:#fffaf1}
 .feedback[data-explanation][data-correct]{
   width:min(100%,520px);min-height:0;margin:3px auto 8px;padding:8px 13px;
   border:1px solid #cdb49c;border-radius:12px;background:#fffaf0;color:#382a24;
@@ -3589,7 +3590,7 @@ function render() {
   $("coins").textContent = coins(state) + " コイン";
   for (const note of document.querySelectorAll("[data-stock]")) {
     const id = note.dataset.stock;
-    note.textContent = surpriseLabels[id] ? (owns(id) ? "リビングに あるよ" : surpriseLabels[id]) : id === "catGrass" ? (owns(id) ? (grassPlacement().placed ? "リビングに あるよ" : "ごはんから おけるよ") : "また のびるよ") :
+    note.textContent = surpriseLabels[id] ? (owns(id) ? (toyOut(Object.keys(propConfig).find(k=>toyId(k)===id))?"リビングに あるよ":"あそぶ から だせるよ") : surpriseLabels[id]) : id === "catGrass" ? (owns(id) ? (grassPlacement().placed ? "リビングに あるよ" : "ごはんから おけるよ") : "また のびるよ") :
     id === "miniTicket" ? "もっている " + itemCount(id) + "まい" : id === "bathWater" ? "もっている " + bathWaterStock() : id === "litter" ? "もっている " + itemCount(id) + "ふくろ" :
     goods[id].type === "food" ? "もっている " + itemCount(id) + "こ" : owns(id) ? (goods[id].type === "toy" ? "もっているよ" : "リビングに あるよ") :
       id === "catGrass" ? "また のびるよ" : id === "toilet" ? "スコップつき" : ({toy:"いっしょに あそべる",fashion:"かわいく へんしん",care:"おへやが もっと すてき"}[goods[id].type]);
@@ -4369,7 +4370,7 @@ function floorClear(p){
     if(center>=f.x-4&&center<=f.x+w+4&&p.bottom>=f.bottom-3&&p.bottom<=f.bottom+(id==="bed"?9:15))return false;
   }
   if(artReady)for(const k of ["box","bag","mirror","mouse"]){
-    if(!owns(surpriseGoods[k]))continue;
+    if(!toyOut(k))continue;
     const f=propConfig[k];
     if(center>=f.left-2&&center<=f.left+f.width+2&&p.bottom>=f.bottom-3&&p.bottom<=f.bottom+5)return false;
   }
@@ -4850,7 +4851,7 @@ function scheduleRoomIdle() {
   clearTimeout(roomIdleTimer);
   if(screen!=="room"||document.hidden||litterVisit)return;
   giftVisitQueue=giftVisitQueue.filter(validGiftVisit);
-  const delay=giftVisitQueue.length?260:Math.max(4600+Math.random()*800,autoRoomQuietUntil-Date.now());
+  const delay=giftVisitQueue.length?260:queuedToyReady()?1250:Math.max(4600+Math.random()*800,autoRoomQuietUntil-Date.now());
   roomIdleTimer=setTimeout(()=>{
     if(!autoRoomAvailable()||autoRoom.dataset.room!=="idle"||autoRoom.dataset.auto){scheduleRoomIdle();return;}
     if(owns("catGrass"))renderGrass();
@@ -4859,6 +4860,7 @@ function scheduleRoomIdle() {
     const night=autoRoom.dataset.night==="true",elevated=roomCatPosition.z>2;
     const sunny=!night&&!["rain","snow","cloud"].includes(autoRoom.dataset.weather);
     const snowDay=autoRoom.dataset.snowday==="true";
+    if(queuedToyReady()&&startAutoMoment("surprise-"+chooseSurprise()))return;
     if(snowDay&&snowWatchDate!==officeDay.format(new Date())&&(!elevated||lifePerch==="window")){
       if(startAutoMoment("window"))return;
     }
@@ -5353,6 +5355,7 @@ function showRoomChoices(type) {
     tray.append(button);
   }
   if(type === "toy") {
+    appendPropChoices(tray);
     const mini=document.createElement("button");
     mini.type="button";
     mini.className="shinobi-entry";
@@ -6397,8 +6400,27 @@ function drawClock(hour, minute) {
   return canvas;
 }
 
+// Append only, so indices already saved in quizSeen remain valid.
+const winterWords=[
+  ["がっこうの ［　］に あいさつを する。","せんせい","先生","生先"],
+  ["さかなは みずの なかで ［　］。","いきる","生きる","い生る"],
+  ["たのしい ［　］を きく。","おんがく","音楽","音学"],
+  ["よぞらに ほしが ［　］。","ひかる","光る","日かる"],
+  ["ぼくの ［　］は ３さいです。","おとうと","おとうと","おとおと"],
+  ["ランドセルに ほんを ［　］。","いれる","入れる","入る"],
+  ["ももが はこに ［　］。","はいる","入る","入れる"],
+  ["ツリーの ほしが 光［　］。","ひかる","る","かる","きる"],
+  ["ちからいっぱい 生［　］。","いきる","きる","る","ける"],
+  ["はこに おもちゃを 入［　］。","いれる","れる","る","れ"],
+  ["おふろに ［　］。","はいる","入る","入れる"],
+  ["おふろに おゆを ［　］。","いれる","入れる","入る"],
+  ["わたしは 一年［　］です。","いちねんせい","生","先"]
+].map(([title,reading,...options],i)=>({title,options,cue:i===4?"じぶんより とししたの おとこの きょうだいは？":"「"+reading+"」に なるのは どれ？"}));
+function winterCards(start,end){
+  return winterWords.slice(start,end).map((question,i)=>({mode:"complete",question,index:completionQuestions.length+start+i}));
+}
 function quizBank(mode) {
-  if (mode === "complete") return completionQuestions.map(([title,...options])=>({title,options}));
+  if (mode === "complete") return completionQuestions.map(([title,...options])=>({title,options})).concat(winterWords);
   if (mode === "katakana") return katakanaQuestions;
   return bonusFacts;
 }
@@ -6522,10 +6544,10 @@ function updateOffice() {
     button.setAttribute("aria-label",button.querySelector("strong").textContent + (earned ? "、できた" : ""));
   }
 }
-function startRound(cards, review) {
+function startRound(cards, review, intro=null) {
   if (!cards.length) return;
   clearTimeout(advanceTimer);
-  round = {cards, review, index:0, missed:[], answered:false};
+  round = {cards, review, intro, index:0, missed:[], answered:false};
   show(play);
   showQuestion();
 }
@@ -6584,6 +6606,7 @@ function showQuestion() {
   round.answered = false;
   play.dataset.mode = card.mode;
   byId("round-label").textContent = round.review ? "まちがいの おさらい" : modeLabels[officeModes.indexOf(card.mode)];
+  if(round.intro?.resume&&!round.review)byId("round-label").textContent="ももの おさらい";
   byId("counter").textContent = (round.index + 1) + " / " + round.cards.length + " もん";
   const progress = byId("progress");
   progress.max = round.cards.length;
@@ -6607,6 +6630,16 @@ function showQuestion() {
     blank.textContent = "？";
     promptTitle.replaceChildren(completionRuby(before),blank,completionRuby(after));
     byId("instruction").replaceChildren(completionRuby("どの {言葉|ことば}が {入|はい}る？"));
+    if(card.question.cue){
+      byId("instruction").textContent=card.question.cue;
+      choices.toggleAttribute("data-pair",card.question.options.length===2);
+      if(round.intro?.resume&&!round.review&&round.index===0){
+        const later=document.createElement("button");
+        later.type="button";later.textContent="おさらいは あとで";later.className="winter-later";
+        later.addEventListener("click",()=>{if(!round.answered&&round.intro?.resume)beginOfficeTask(round.intro.resume);});
+        byId("instruction").append(later);
+      }
+    }
     for (const answer of shuffle(card.question.options)) addChoice(card,completionRuby(answer),answer === card.question.options[0]);
   } else if (card.mode === "katakana") {
     const question=card.question;
@@ -6803,8 +6836,15 @@ function checkAnswer(card, matched, choice) {
 function advanceQuestion() {
   round.index++;
   if (round.index < round.cards.length) showQuestion();
-  else if (round.missed.length) startRound(shuffle(round.missed),true);
-  else showResults();
+  else if (round.missed.length) startRound(shuffle(round.missed),true,round.intro);
+  else {
+    if(round.intro){
+      state.winterWordsStage=round.intro.stage;
+      save();
+      if(round.intro.resume){beginOfficeTask(round.intro.resume);return;}
+    }
+    showResults();
+  }
 }
 play.addEventListener("click",event => {
   // The answer tap itself must not dismiss the feedback it just revealed.
@@ -6872,6 +6912,17 @@ function mathCards() {
 }
 function startTask(mode) {
   if (home.hidden || !canDoOfficeTask(dailyOffice(),mode)) return;
+  if(!state.winterWordsStage){
+    if(mode==="complete")startRound(winterCards(0,7),false,{stage:1});
+    else startRound(winterCards(0,6),false,{stage:1,resume:mode});
+    return;
+  }
+  if(mode==="complete"&&state.winterWordsStage===1){
+    startRound(winterCards(6,13),false,{stage:2});return;
+  }
+  beginOfficeTask(mode);
+}
+function beginOfficeTask(mode){
   if (mode === "math") startRound(mathCards(),false);
   else if (mode === "bonus") startRound(bonusCards(),false);
   else if (mode === "complete") {
@@ -6981,13 +7032,95 @@ const propConfig={
   feeder:{left:67,top:5,width:20}
 };
 const propEls={},propImages={};
+const propDefaults=JSON.parse(JSON.stringify(propConfig));
+const toyId=k=>k==="feeder"?"birdFeeder":surpriseGoods[k];
+const toyOut=k=>owns(toyId(k))&&!state.toyPlaces?.[k]?.stored;
+const toyAxis=k=>k==="feeder"?"top":"bottom";
+const toyEvent=k=>k==="feeder"?"bird":k;
+function toyPosition(k,x,y){
+  const range=(v,a,b)=>Math.max(a,Math.min(b,v));
+  if(k==="feeder")return {left:x<40?range(x,9,28):range(x,52,69),top:range(y,0,48)};
+  return {left:range(x,1,99-propConfig[k].width),bottom:range(y,1,39)};
+}
+function paintToy(k,p){
+  const axis=toyAxis(k),style=propEls[k].style;
+  style.left=p.left+"%";style[axis]=p[axis]+"%";
+}
+function rememberToy(k,p,stored){
+  state.toyPlaces={...state.toyPlaces,[k]:{left:p.left,[toyAxis(k)]:p[toyAxis(k)],stored}};
+  save();
+}
+function queueToy(k,visit){
+  const event=toyEvent(k);
+  for(let i=firstSurprise.length-1;i>=0;i--)if(firstSurprise[i]===event)firstSurprise.splice(i,1);
+  if(visit)firstSurprise.unshift(event);
+}
+function appendPropChoices(tray){
+  const list=Object.keys(propConfig).filter(k=>owns(toyId(k)));
+  if(!list.length)return;
+  const hint=document.createElement("small");hint.className="toy-hint";
+  hint.textContent="ゆびで うごかして、すきな ばしょに おこう！";tray.append(hint);
+  for(const k of list){
+    const btn=document.createElement("button"),pic=document.createElement("img"),label=document.createElement("small");
+    btn.type="button";pic.alt="";pic.dataset.surpriseArt=k;
+    if(surpriseArt[k])pic.src=surpriseArt[k];
+    label.textContent=toyOut(k)?"しまう":"だす";btn.className="toy-toggle";
+    btn.append(pic,goods[toyId(k)].label,label);tray.append(btn);
+    btn.addEventListener("click",()=>{
+      const store=toyOut(k);
+      queueToy(k,!store);rememberToy(k,propConfig[k],store);closeRoomTray();
+      autoMessage(store?"だいじに しまったよ。":k==="feeder"?"まどの なかで うごかせるよ。":"ゆびで すきな ところに うごかせるよ。");
+    });
+  }
+}
+let movingToy=null;
+function bindToy(el,k){
+  let suppressUntil=0;
+  el.addEventListener("pointerdown",e=>{
+    if(movingToy||!e.isPrimary||e.button!==0||!toyOut(k)||!autoRoomAvailable()||autoRoom.dataset.room!=="idle")return;
+    suppressUntil=0;
+    const rect=el.parentElement.getBoundingClientRect();
+    movingToy={k,id:e.pointerId,x:e.clientX,y:e.clientY,rect,from:{...propConfig[k]}};
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove",e=>{
+    const d=movingToy;
+    if(!d||d.k!==k||e.pointerId!==d.id)return;
+    const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(!d.next){
+      if(Math.hypot(dx,dy)<7)return;
+      if(!autoRoomAvailable()||autoRoom.dataset.room!=="idle")return;
+      clearRoom(false);autoMessage("");el.dataset.dragging="yes";
+    }
+    d.next=toyPosition(k,d.from.left+100*dx/d.rect.width,d.from[toyAxis(k)]+(k==="feeder"?1:-1)*100*dy/d.rect.height);
+    paintToy(k,d.next);
+  });
+  function end(e){
+    const d=movingToy;
+    if(!d||d.k!==k||e.pointerId!==d.id)return;
+    movingToy=null;delete el.dataset.dragging;
+    if(!d.next)return;
+    suppressUntil=Date.now()+500;
+    if(e.type==="pointerup"&&screen==="room"&&toyOut(k)){
+      queueToy(k,true);rememberToy(k,d.next,false);
+    }else paintToy(k,d.from);
+    scheduleRoomIdle();
+  }
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(type,end);
+  el.addEventListener("click",()=>{
+    if(Date.now()<suppressUntil)return;
+    if(k==="feeder"&&!birdWeather()){autoMessage("ことりさん、また くるかな？",true);return;}
+    if(!activeSurprise)queueToy(k,false);
+    tapSurprise(toyEvent(k));
+  });
+}
 function makeProp(kind,parent=autoRoom){
   const el=document.createElement(kind==="feeder"?"div":"button");el.className="momo-surprise-prop";el.dataset.prop=kind;el.hidden=true;
   if(el.tagName==="BUTTON"){el.type="button";el.setAttribute("aria-label",goods[surpriseGoods[kind]].label);}
   const pic=document.createElement("img");pic.alt="";pic.draggable=false;el.append(pic);
   for(const [key,val] of Object.entries(propConfig[kind]))el.style[key]=val+"%";
   parent.append(el);propEls[kind]=el;propImages[kind]=pic;
-  if(el.tagName==="BUTTON")el.addEventListener("click",()=>tapSurprise(kind));
+  bindToy(el,kind);
 }
 for(const id of ["box","bag","mirror","mouse"])makeProp(id);
 const reflection=document.createElement("span");reflection.className="momo-mirror-reflection";
@@ -7031,21 +7164,25 @@ function changeProp(kind,name){if(surpriseArt[name]&&propImages[kind].getAttribu
 function renderSurpriseItems(){
   if(!artReady)return;
   for(const kind of Object.keys(propConfig)){
-    const id=kind==="feeder"?"birdFeeder":surpriseGoods[kind];
-    propEls[kind].hidden=!owns(id);
+    const pref=state.toyPlaces?.[kind],axis=toyAxis(kind);
+    const pos=Number.isFinite(pref?.left)&&Number.isFinite(pref?.[axis])?toyPosition(kind,pref.left,pref[axis]):propDefaults[kind];
+    Object.assign(propConfig[kind],pos);
+    if(!propEls[kind].dataset.dragging&&activeSurprise!==kind)paintToy(kind,pos);
+    propEls[kind].hidden=!toyOut(kind);
     if(activeSurprise!==kind)changeProp(kind,kind);
   }
 }
 function birdWeather(){return autoRoom.dataset.night!=="true"&&!["rain","snow"].includes(autoRoom.dataset.weather);}
 function chooseSurprise(){
-  const eligible=["dream",...(birdWeather()?(owns("birdFeeder")?["bird","bird"]:["bird"]):[])];
-  for(const k of ["box","bag","mirror","mouse"])if(owns(surpriseGoods[k]))eligible.push(k);
+  const eligible=["dream",...(birdWeather()?(toyOut("feeder")?["bird","bird"]:["bird"]):[])];
+  for(const k of ["box","bag","mirror","mouse"])if(toyOut(k))eligible.push(k);
   const queued=firstSurprise.findIndex(k=>eligible.includes(k));
   if(queued>=0)return firstSurprise.splice(queued,1)[0];
   const pool=eligible.filter(k=>k!==lastSurprise);
   return choice(pool.length?pool:eligible);
 }
-function surpriseDue(){return artReady&&(firstSurprise.some(k=>k!=="bird"||birdWeather())||Date.now()>=nextSurpriseAt);}
+function queuedToyReady(){return artReady&&firstSurprise.some(k=>k==="bird"?toyOut("feeder")&&birdWeather():toyOut(k));}
+function surpriseDue(){return artReady&&(queuedToyReady()||Date.now()>=nextSurpriseAt);}
 function markSurprise(kind){
   activeSurprise=kind;lastSurprise=kind;surpriseStep="approach";
   nextSurpriseAt=Date.now()+90000+Math.random()*90000;
@@ -7057,7 +7194,7 @@ function cancelSurprise(){
   activeSurprise="";surpriseStep="";surpriseFinish=null;
   delete autoRoom.dataset.surprise;delete autoRoom.dataset.hiddenMomo;
   dream.hidden=true;birdImage.hidden=true;delete birdImage.dataset.flight;
-  if(propEls[kind]){delete propEls[kind].dataset.event;changeProp(kind,kind);}
+  if(propEls[kind]){paintToy(kind,propConfig[kind]);delete propEls[kind].dataset.event;changeProp(kind,kind);}
   if(propEls.mouse){propEls.mouse.style.left=propConfig.mouse.left+"%";delete propEls.mouse.dataset.event;}
 }
 function propApproach(kind){
@@ -7066,7 +7203,7 @@ function propApproach(kind){
   return {left:Math.max(1,Math.min(99-w,towardRight?center+c.width*.35:center-w-c.width*.35)),bottom:Math.max(4,c.bottom-1),width:w,z:2};
 }
 function tapSurprise(kind){
-  if(!artReady||screen!=="room"||!owns(surpriseGoods[kind])||litterVisit||autoRoom.dataset.room==="fish"||!$("room-tray").hidden||!$("litter-panel").hidden)return;
+  if(!artReady||screen!=="room"||!toyOut(kind==="bird"?"feeder":kind)||litterVisit||autoRoom.dataset.room==="fish"||!$("room-tray").hidden||!$("litter-panel").hidden)return;
   if(activeSurprise===kind){
     if((kind==="box"||kind==="bag")&&surpriseStep==="hide")revealHide(kind);
     return;
@@ -7077,36 +7214,55 @@ function tapSurprise(kind){
 }
 function revealHide(kind){
   if(activeSurprise!==kind||surpriseStep!=="hide")return;
+  if(kind==="bag")paintToy(kind,propConfig[kind]);
   surpriseStep="peek";changeProp(kind,kind+"Peek");propEls[kind].dataset.event="peek";
-  autoMessage("");
+  autoMessage(choice(["あれっ、みつかった？","ゆゆも はいる？","ばあっ！"]),true);
   autoAfter(3400,()=>{
     if(activeSurprise!==kind)return;
-    const target=propApproach(kind);
+    const target=insideToy(kind);
     delete autoRoom.dataset.hiddenMomo;changeProp(kind,kind);delete propEls[kind].dataset.event;
     placeLife(target);autoRoom.dataset.auto="surprise";
     const away=nearestFloorSpot({left:target.left+12,bottom:target.bottom});
     walkLife(away,()=>surpriseFinish?.(),true);
   });
 }
+function insideToy(k){
+  const p=propConfig[k];
+  return {left:Math.max(0,Math.min(78,p.left+p.width/2-11)),bottom:p.bottom,width:22,z:2};
+}
 function runSurprise(kind,finish){
-  if(!artReady||(kind!=="dream"&&kind!=="bird"&&!owns(surpriseGoods[kind]))||(kind==="bird"&&!birdWeather())){finish();return;}
+  if(!artReady||(kind!=="dream"&&kind!=="bird"&&!toyOut(kind==="bird"?"feeder":kind))||(kind==="bird"&&!birdWeather())){finish();return;}
   markSurprise(kind);surpriseFinish=finish;
   autoMessage("");
   if(kind==="box"||kind==="bag"){
-    const target=propApproach(kind);
+    const target=propApproach(kind),bag=kind==="bag",p=propConfig[kind];
+    autoMessage(bag?"あっ、かさかさの おと！":"あの はこ、はいれるかな？",true);
     walkLife(target,()=>{
-      autoRoom.dataset.auto="surprise";autoRoom.dataset.hiddenMomo="yes";
-      surpriseStep="hide";changeProp(kind,kind+"Hide");propEls[kind].dataset.event="hide";
-      autoMessage("");
-      autoAfter(6500,()=>revealHide(kind));
+      autoRoom.dataset.auto="surprise";lifePose("gift-sniff",target.left<p.left?-1:1);
+      autoAfter(900,()=>walkLife(insideToy(kind),()=>{
+        autoRoom.dataset.auto="surprise";autoRoom.dataset.hiddenMomo="yes";
+        surpriseStep="hide";changeProp(kind,kind+"Hide");propEls[kind].dataset.event="hide";
+        autoMessage(bag?choice(["このまま おさんぽにゃ♪","あれ？ まえが みえない…"]):choice(["しっぽ、みえてないよね？","ここ、ひみつきちに しよう。"]),true);
+        if(bag){
+          propEls.bag.style.left=(p.left+(p.left>43?-16:16))+"%";
+          autoAfter(3450,()=>{
+            if(surpriseStep!=="hide")return;
+            autoMessage("あれれ、こっちだっけ？",true);
+            paintToy("bag",p);
+            autoAfter(3450,()=>revealHide(kind));
+          });
+        }else autoAfter(6200,()=>revealHide(kind));
+      }));
     },false);
   }else if(kind==="bird"){
-    birdImage.src=surpriseArt.birdFly;birdImage.hidden=false;birdImage.dataset.flight="in";birdImage.dataset.feeder=String(owns("birdFeeder"));
+    birdImage.style.left=toyOut("feeder")?(propConfig.feeder.left+4)+"%":"";
+    birdImage.style.bottom=toyOut("feeder")?(45-propConfig.feeder.top*.75)+"%":"";
+    birdImage.src=surpriseArt.birdFly;birdImage.hidden=false;birdImage.dataset.flight="in";birdImage.dataset.feeder=String(toyOut("feeder"));
     autoRoom.dataset.auto="surprise";
     autoAfter(1500,()=>{
       birdImage.src=surpriseArt.birdRest;birdImage.dataset.flight="rest";
       climbLife("window",()=>{
-        autoRoom.dataset.auto="surprise";lifePose("window-sit");autoMessage("");
+        autoRoom.dataset.auto="surprise";lifePose("window-sit");autoMessage("ことりさん、なに たべてるの？",true);
         autoAfter(5500,()=>{
           birdImage.src=surpriseArt.birdFly;birdImage.dataset.flight="out";
           lifePose("window-turn");autoAfter(1600,finish);
@@ -7126,17 +7282,20 @@ function runSurprise(kind,finish){
     },false);
   }else if(kind==="mirror"){
     walkLife(propApproach(kind),()=>{
-      autoRoom.dataset.auto="curious";autoMessage("");propEls.mirror.dataset.event="look";
+      autoRoom.dataset.auto="curious";autoMessage(choice(["あれ？ もう ひとりの ぼく？","まねっこ じょうずだなあ。"]),true);propEls.mirror.dataset.event="look";
       autoAfter(4700,finish);
     },false);
   }else if(kind==="mouse"){
-    const target=propApproach(kind);
+    const p=propConfig.mouse,dir=p.left<45?1:-1;
     propEls.mouse.dataset.event="scurry";
-    propEls.mouse.style.left="70%";
-    walkLife({...target,left:44,bottom:10},()=>{
-      propEls.mouse.style.left="42%";autoRoom.dataset.auto="surprise";
-      walkLife({left:48,bottom:8,width:30,z:2},()=>{
-        autoRoom.dataset.auto="surprise";lifePose("gift-sniff",1);autoAfter(2500,finish);
+    autoMessage("そーっと、そーっと…",true);
+    propEls.mouse.style.left=(p.left+19*dir)+"%";
+    walkLife({...propApproach(kind),left:Math.max(1,Math.min(73,p.left+19*dir-8))},()=>{
+      propEls.mouse.style.left=p.left+"%";
+      autoMessage("まてまて〜！",true);
+      walkLife(propApproach(kind),()=>{
+        autoRoom.dataset.auto="surprise";lifePose("gift-sniff",p.left<45?1:-1);
+        autoMessage("つかまえた…かな？",true);autoAfter(2500,finish);
       },true);
     },true);
   }
@@ -7562,6 +7721,10 @@ startPlaytimeReminder();
   function visible(el){if(!el)return false;const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden";}
   function anchor(){
     const motion=scene.dataset.lifeMotion||"",pose=scene.dataset.newPose||"";
+    if(scene.dataset.hiddenMomo){
+      const toy=scene.querySelector(".momo-surprise-prop[data-event]");
+      if(visible(toy)){const r=toy.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top,box:r};}
+    }
     let el=cat,fx=.39,fy=.1,flipped=false;
     if(motion.startsWith("grass-eat")){
       el=document.getElementById("room-grass-eating");fx=.62;fy=.12;flipped=el.style.transform.includes("-1");
@@ -8298,7 +8461,13 @@ $('momo-album-portrait').src=$('room-portrait-frame').src;
 .momo-surprise-prop{position:absolute;z-index:4;display:block;border:0;background:none;padding:0;box-shadow:none;min-width:0;min-height:0;touch-action:manipulation;transform-origin:center bottom}
 .momo-surprise-prop img{width:100%;height:auto;display:block;pointer-events:none}
 .momo-surprise-prop[data-prop=box],.momo-surprise-prop[data-prop=bag]{z-index:5}
-.momo-surprise-prop[data-prop=feeder]{z-index:3;pointer-events:none}
+.momo-surprise-prop[data-prop=feeder]{z-index:3;pointer-events:auto}
+#room-view .momo-surprise-prop{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+#room-view .momo-surprise-prop[data-dragging]{transition:none;animation:none;z-index:12;cursor:grabbing}
+.momo-surprise-prop[data-prop=bag]{transition:left .9s ease-in-out}
+.momo-surprise-prop[data-prop=bag][data-event=hide]{transition:left 3s ease-in-out .25s}
+#room-tray .toy-hint{flex:1 0 100%;text-align:center;font-size:13px}
+#room-tray .toy-toggle small{background:#e3eedb;color:#436346;font-size:14px;border-radius:12px;margin-top:4px}
 .momo-surprise-prop[data-prop=bag][data-event=hide]{animation:bag-wiggle .72s ease-in-out infinite}
 @keyframes bag-wiggle{0%,100%{rotate:0deg}30%{rotate:-4deg}70%{rotate:4deg}}
 .momo-surprise-prop[data-prop=mouse]{transition:left 1.5s ease-in-out}
