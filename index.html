@@ -2834,7 +2834,7 @@ $("house-santa").addEventListener("click",() => {
   $("cat-speech").hidden = true;
   $("santa-speech").textContent = "";
   $("santa-speech").hidden = false;
-  $("santa-speech").textContent = noelStage()&&holidayGifts.slice(0,noelStage()).some(g=>!giftQuantity(state,g))?"リビングの くつしたを みてね！":"メリークリスマス！";
+  $("santa-speech").textContent = holidayGifts.some(g=>!giftQuantity(state,g))?"リビングの くつしたを みてね！":"メリークリスマス！";
   sprinkle($("santa-magic"),[[68,32,14],[75,37,20],[82,40,14],[89,33,19],[92,42,13],[70,44,16],[79,48,19],[90,49,15]]);
   clearTimeout(santaTimer);
   santaTimer = setTimeout(() => { $("santa-speech").hidden = true; },2600);
@@ -8870,6 +8870,8 @@ $('momo-album-portrait').src=$('room-portrait-frame').src;
 #noelSock #noelPeek{width:66%;left:11%;top:2.5%;transform-origin:center bottom}
 #noelSock[data-gift="2"] #noelPeek{width:56%;left:16%;top:-4%}
 #noelSock[data-gift="1"] #noelPeek{width:57%;left:15%;top:3%}
+#noelSock[data-gift]{z-index:7;touch-action:manipulation;pointer-events:auto}
+#noelSock[data-gift]::before{content:attr(data-open-label);position:absolute;top:86%;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap;background:#fff4cf;border:2px solid #bf463b;color:#902c22;font:bold clamp(11px,2.6vw,16px)/1.25 sans-serif;border-radius:16px;padding:2px 6px}
 #noelSock[data-gift]::after{content:"✦";position:absolute;right:-2%;top:0;color:#fff4a0;font: bold clamp(22px,5vw,34px) serif;text-shadow:0 0 4px #ed7824,0 1px 1px #eb8a23}
 #noelLights{position:absolute;top:.1%;left:7%;width:86%;height:auto;z-index:4;pointer-events:none}
 #room-view #room-mini-momo{--item-width:16%;--item-height:15%}
@@ -8978,9 +8980,11 @@ html body main.yuyu[data-android-writing=true] header{background-image:none}
  sock.append(back,peek,front);roomScene.append(lights,sock);
  const has=g=>!!giftQuantity(state,g);
  function sync(){
-   const stage=noelStage(),ready=holidayGifts.slice(0,stage).filter(g=>!has(g)),next=ready.at(-1);
+   const stage=noelStage(),ready=holidayGifts.filter(g=>!has(g)),next=ready[0];
    lights.hidden=stage!==1&&stage!==2;
-   sock.hidden=!stage||(stage===3&&!next);
+   sock.hidden=!next&&lights.hidden;
+   if(next)sock.dataset.openLabel=ready.length===2?'あける ①':'あける';
+   else delete sock.dataset.openLabel;
    peek.hidden=!next;
    if(next){
      sock.dataset.gift=next===holidayGifts[0]?'1':'2';
@@ -8990,7 +8994,7 @@ html body main.yuyu[data-android-writing=true] header{background-image:none}
    return ready;
  }
  sock.onclick=()=>{
-   const ready=sync();if(sock.hidden||card.open)return;
+   const ready=sync().slice(0,1);if(sock.hidden||card.open)return;
    gallery.replaceChildren();
    for(const g of ready){
      state.noel26=[...(state.noel26||[]),g.place];if(g===holidayGifts[0])state.wearingScarf=true;
@@ -9001,17 +9005,23 @@ html body main.yuyu[data-android-writing=true] header{background-image:none}
      }
      if(g===holidayGifts[0])gallery.append($("momo-muffler").querySelector("img").cloneNode(false));appendGiftArt(gallery,g);
    }
-   const morning=noelStage()>=2;
-   if(ready.length){save();sync()}
+   const more=holidayGifts.some(g=>!has(g));
    $('noelTitle').textContent=ready.length?'メリークリスマス！':'おおきな くつした';
    card.querySelector('p').textContent=ready.length?
-     (morning?'ももへ\nきみに そっくりな ぬいぐるみだよ。\nいっしょに おひるね してね。'+(ready.length===2?'\nマフラーと ベルも どうぞ。':''):'ももへ\nあかい マフラーと ほしの ベルだよ。\nくつしたは そのままに して、\nあしたの あさ、のぞいてごらん。')+'\nサンタより':
-     morning?'ももが ふたりに なったね！\nどっちが ほんものかな？':'しーっ。ももも まってるよ。\nあしたの あさが たのしみだね。';
+     'ももへ\n'+(ready[0]===holidayGifts[1]?'きみに そっくりな ぬいぐるみだよ。\nいっしょに おひるね してね。':'あかい マフラーと ほしの ベルだよ。')+
+     (more?'\nくつしたに もうひとつ あるよ！':'')+'\nサンタより':
+     'ももが ふたりに なったね！\nどっちが ほんものかな？';
    card.querySelector('button').textContent=ready.length?'ありがとう！':'とじる';
-   card.showModal();
+   if(typeof card.showModal==='function')card.showModal();
+   else card.setAttribute('open','');
+   if(ready.length){sync();save()}
    card.onclose=()=>{if(screen==='room'){for(const g of ready)queueGiftVisit(g.place);scheduleRoomIdle()}};
  };
- card.querySelector('button').onclick=()=>card.close();
+ card.querySelector('button').onclick=()=>{
+   if(typeof card.close==='function')card.close();
+   else{card.removeAttribute('open');card.onclose?.()}
+ };
+ window.addEventListener('focus',sync);
  window.addEventListener('pageshow',sync);
  document.addEventListener('visibilitychange',sync);
  document.addEventListener('noelRefresh',sync);
